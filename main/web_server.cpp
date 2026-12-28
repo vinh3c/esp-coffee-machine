@@ -1,0 +1,295 @@
+#include "web_server.h"
+
+#include "updater.h"
+#include "wifi_manager.h"
+
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "cJSON.h"
+#include "esp_app_desc.h"
+#include "esp_err.h"
+#include "esp_http_server.h"
+#include "lwip/sockets.h"
+#include "sdkconfig.h"
+
+extern const char index_html[] asm("_binary_index_html_start");
+
+namespace web_server {
+namespace {
+constexpr char password_header[] = "X-Device-Password";
+
+struct JsonDeleter {
+    void operator()(cJSON *json) const { cJSON_Delete(json); }
+};
+using Json = std::unique_ptr<cJSON, JsonDeleter>;
+
+esp_err_t send_json(httpd_req_t *request, const cJSON *json)
+{
+    std::unique_ptr<char, decltype(&cJSON_free)> text(cJSON_PrintUnformatted(json), cJSON_free);
+    if (!text) {
+        return httpd_resp_send_500(request);
+    }
+    httpd_resp_set_type(request, "application/json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(request, text.get());
+}
+
+esp_err_t reply(httpd_req_t *request, const char *status, const char *error = nullptr)
+{
+    Json json(cJSON_CreateObject());
+    if (error) {
+        cJSON_AddStringToObject(json.get(), "error", error);
+    }
+    httpd_resp_set_status(request, status);
+    return send_json(request, json.get());
+}
+
+bool from_setup_network(httpd_req_t *request)
+{
+    sockaddr_storage peer = {};
+    socklen_t size = sizeof(peer);
+    if (getpeername(httpd_req_to_sockfd(request), reinterpret_cast<sockaddr *>(&peer), &size) != 0) {
+        return false;
+    }
+    uint32_t ip = 0;
+    if (peer.ss_family == AF_INET) {
+        ip = reinterpret_cast<sockaddr_in *>(&peer)->sin_addr.s_addr;
+    }
+#if CONFIG_LWIP_IPV6
+    if (peer.ss_family == AF_INET6) {
+        const in6_addr &address = reinterpret_cast<sockaddr_in6 *>(&peer)->sin6_addr;
+        if (!IN6_IS_ADDR_V4MAPPED(&address)) {
+            return false;
+        }
+        ip = address.un.u32_addr[3];
+    }
+#endif
+    return ip != 0 && wifi_manager::is_setup_client(ip);
+}
+
+// The custom header must be present even for setup clients: other web sites
+// cannot send it without a CORS preflight, which this server never grants.
+bool authorized(httpd_req_t *request)
+{
+    char given[40];
+    if (httpd_req_get_hdr_value_str(request, password_header, given, sizeof(given)) != ESP_OK) {
+        return false;
+    }
+    if (from_setup_network(request)) {
+        return true;
+    }
+    const std::string &expected = wifi_manager::device_password();
+    const size_t length = std::strlen(given);
+    unsigned difference = length ^ expected.size();
+    for (size_t i = 0; i < length; ++i) {
+        difference |= static_cast<unsigned char>(given[i] ^ expected[i % expected.size()]);
+    }
+    return difference == 0;
+}
+
+esp_err_t deny(httpd_req_t *request)
+{
+    return reply(request, "401 Unauthorized", "password");
+}
+
+Json read_json(httpd_req_t *request)
+{
+    char body[512];
+    if (request->content_len == 0 || request->content_len >= sizeof(body)) {
+        return nullptr;
+    }
+    size_t received = 0;
+    while (received < request->content_len) {
+        const int count = httpd_req_recv(request, body + received, request->content_len - received);
+        if (count <= 0) {
+            return nullptr;
+        }
+        received += count;
+    }
+    return Json(cJSON_ParseWithLength(body, received));
+}
+
+std::string text_field(const Json &json, const char *name)
+{
+    const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json.get(), name));
+    return value ? value : "";
+}
+
+const char *name(wifi_manager::State state)
+{
+    switch (state) {
+    case wifi_manager::State::connecting: return "connecting";
+    case wifi_manager::State::connected: return "connected";
+    case wifi_manager::State::disconnected: return "disconnected";
+    default: return "unconfigured";
+    }
+}
+
+const char *name(updater::State state)
+{
+    switch (state) {
+    case updater::State::checking: return "checking";
+    case updater::State::current: return "current";
+    case updater::State::available: return "available";
+    case updater::State::installing: return "installing";
+    case updater::State::restarting: return "restarting";
+    case updater::State::failed: return "failed";
+    default: return "idle";
+    }
+}
+
+esp_err_t get_page(httpd_req_t *request)
+{
+    httpd_resp_set_type(request, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(request, "X-Frame-Options", "DENY");
+    return httpd_resp_sendstr(request, index_html);
+}
+
+esp_err_t get_status(httpd_req_t *request)
+{
+    // Somebody can reach this firmware, so another update is possible: keep it.
+    updater::confirm();
+    const bool setup = from_setup_network(request);
+    const wifi_manager::Status wifi = wifi_manager::status();
+    const updater::Status update = updater::status();
+    Json json(cJSON_CreateObject());
+    cJSON *root = json.get();
+    cJSON_AddStringToObject(root, "version", esp_app_get_description()->version);
+    cJSON_AddStringToObject(root, "hostname", CONFIG_DEVICE_HOSTNAME);
+    cJSON_AddBoolToObject(root, "setup", setup);
+    if (setup) {
+        cJSON_AddStringToObject(root, "password", wifi_manager::device_password().c_str());
+    }
+    cJSON *w = cJSON_AddObjectToObject(root, "wifi");
+    cJSON_AddStringToObject(w, "state", name(wifi.state));
+    cJSON_AddStringToObject(w, "ssid", wifi.ssid.c_str());
+    cJSON_AddStringToObject(w, "ip", wifi.ip.c_str());
+    cJSON_AddStringToObject(w, "error", wifi.error.c_str());
+    cJSON *u = cJSON_AddObjectToObject(root, "update");
+    cJSON_AddStringToObject(u, "state", name(update.state));
+    cJSON_AddNumberToObject(u, "progress", update.progress);
+    cJSON_AddStringToObject(u, "latest", update.latest.c_str());
+    cJSON_AddStringToObject(u, "error", update.error.c_str());
+    cJSON_AddStringToObject(u, "rolled_back", update.rolled_back.c_str());
+    return send_json(request, root);
+}
+
+esp_err_t get_networks(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    std::vector<wifi_manager::Network> networks;
+    if (!wifi_manager::scan(networks)) {
+        return reply(request, "503 Service Unavailable", "busy");
+    }
+    Json json(cJSON_CreateArray());
+    for (const auto &network : networks) {
+        cJSON *item = cJSON_CreateObject();
+        cJSON_AddStringToObject(item, "ssid", network.ssid.c_str());
+        cJSON_AddNumberToObject(item, "rssi", network.rssi);
+        cJSON_AddBoolToObject(item, "secured", network.secured);
+        cJSON_AddItemToArray(json.get(), item);
+    }
+    return send_json(request, json.get());
+}
+
+esp_err_t post_wifi(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    const Json json = read_json(request);
+    if (!json || !wifi_manager::submit(text_field(json, "ssid"), text_field(json, "password"))) {
+        return reply(request, "400 Bad Request", "invalid");
+    }
+    return reply(request, "202 Accepted");
+}
+
+esp_err_t post_check(httpd_req_t *request)
+{
+    if (!httpd_req_get_hdr_value_len(request, "Content-Type")) {
+        return reply(request, "400 Bad Request", "invalid");
+    }
+    return updater::check() ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
+}
+
+esp_err_t post_install(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    const Json json = read_json(request);
+    const std::string version = json ? text_field(json, "version") : "";
+    if (version.empty()) {
+        return reply(request, "400 Bad Request", "invalid");
+    }
+    return updater::install(version) ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
+}
+
+int read_upload(void *context, char *buffer, size_t capacity)
+{
+    int result = 0;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        result = httpd_req_recv(static_cast<httpd_req_t *>(context), buffer, capacity);
+        if (result != HTTPD_SOCK_ERR_TIMEOUT) {
+            break;
+        }
+    }
+    return result;
+}
+
+esp_err_t post_firmware(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    if (!updater::install_from(read_upload, request, request->content_len)) {
+        const std::string error = updater::status().error;
+        // The server drains the rest of the image, so the client sees this reply.
+        return reply(request, "400 Bad Request", error.empty() ? "busy" : error.c_str());
+    }
+    return reply(request, "202 Accepted");
+}
+
+esp_err_t on_missing(httpd_req_t *request, httpd_err_code_t)
+{
+    if (!from_setup_network(request)) {
+        return httpd_resp_send_err(request, HTTPD_404_NOT_FOUND, nullptr);
+    }
+    // Phones probe a known URL after joining; redirecting it opens the page.
+    const std::string location = std::string("http://") + wifi_manager::setup_address() + "/";
+    httpd_resp_set_status(request, "302 Found");
+    httpd_resp_set_hdr(request, "Location", location.c_str());
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(request, "Setup");
+}
+}
+
+void start()
+{
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.stack_size = 8192;
+    config.max_uri_handlers = 10;
+    config.lru_purge_enable = true;
+    httpd_handle_t server = nullptr;
+    ESP_ERROR_CHECK(httpd_start(&server, &config));
+    const httpd_uri_t routes[] = {
+        {"/", HTTP_GET, get_page, nullptr},
+        {"/api/status", HTTP_GET, get_status, nullptr},
+        {"/api/networks", HTTP_GET, get_networks, nullptr},
+        {"/api/wifi", HTTP_POST, post_wifi, nullptr},
+        {"/api/update/check", HTTP_POST, post_check, nullptr},
+        {"/api/update/install", HTTP_POST, post_install, nullptr},
+        {"/api/firmware", HTTP_POST, post_firmware, nullptr},
+    };
+    for (const httpd_uri_t &route : routes) {
+        ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));
+    }
+    ESP_ERROR_CHECK(httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, on_missing));
+}
+}

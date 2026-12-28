@@ -51,6 +51,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y git cmake ninja-build flex bison gperf libffi-dev libssl-dev libusb-1.0-0
       - name: Install native SDK
         run: uv run fw bootstrap --target ${{ matrix.target }}
+      - name: Set the firmware version from the tag
+        if: github.ref_type == 'tag'
+        run: Add-Content $env:GITHUB_ENV "FIRMWARE_VERSION=$env:GITHUB_REF_NAME"
       - name: Build firmware
         run: uv run fw build --target ${{ matrix.target }} --build-dir build/${{ matrix.target }}
       - name: Add Python ZIP entry point
@@ -68,6 +71,7 @@ jobs:
             build/${{ matrix.target }}/${{ matrix.target }}.bin
             build/${{ matrix.target }}/${{ matrix.target }}.elf
             build/${{ matrix.target }}/flasher_args.json
+            build/${{ matrix.target }}/ota_data_initial.bin
             build/${{ matrix.target }}/bootloader/bootloader.bin
             build/${{ matrix.target }}/partition_table/partition-table.bin
             build/${{ matrix.target }}/sdkconfig
@@ -99,6 +103,8 @@ jobs:
         run: |
           mkdir release
           for target in $(jq -r '.[]' <<< "$TARGETS"); do
+            # Devices download this image; its name is part of CONFIG_DEVICE_FIRMWARE_URL.
+            cp "firmware/$target/$target.bin" release/
             (cd "firmware/$target" && zip -r "../../release/$target.zip" .)
           done
       - name: Attach firmware to the tag's release
@@ -107,4 +113,4 @@ jobs:
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
           fi
-          gh release upload "$TAG" release/*.zip --clobber
+          gh release upload "$TAG" release/*.zip release/*.bin --clobber

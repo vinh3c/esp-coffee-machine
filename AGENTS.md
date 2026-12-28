@@ -21,6 +21,8 @@
   `uv run fw test` and affected commands. Do not add trivial tests for log wording.
   Report build, CI, flash, and runtime verification separately.
 - CI builds only on Ubuntu and uploads the flashable artifact named after its target.
-  Tag builds also attach it to the GitHub release as `<target>.zip`.
+  Tag builds also attach it to the GitHub release as `<target>.zip`, plus `<target>.bin`,
+  which devices download for OTA. The tag becomes the firmware version.
+- `partitions.csv` cannot change over OTA; changing it forces a USB flash of every device.
   Do not claim unobserved CI success.
 - Keep generated output, SDKs, virtualenvs, caches and local secrets out of source.
