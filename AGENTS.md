@@ -20,6 +20,7 @@
 - For firmware changes, build the configured target. For tooling changes, run
   `uv run fw test` and affected commands. Do not add trivial tests for log wording.
   Report build, CI, flash, and runtime verification separately.
-- CI builds on Windows, Ubuntu, Intel macOS and Apple Silicon; only Ubuntu uploads
-  the flashable artifact named after its target. Do not claim unobserved CI success.
+- CI builds only on Ubuntu and uploads the flashable artifact named after its target.
+  Tag builds also attach it to the GitHub release as `<target>.zip`.
+  Do not claim unobserved CI success.
 - Keep generated output, SDKs, virtualenvs, caches and local secrets out of source.

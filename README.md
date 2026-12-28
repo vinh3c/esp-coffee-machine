@@ -74,11 +74,11 @@ Trên máy mới hoặc khi thiếu công cụ cho S3, chạy `uv run fw bootstr
 ## Tải và nạp firmware từ tag
 
 Khi một tag được đẩy lên GitHub, workflow **Native firmware** chạy unit test rồi
-build firmware từ commit của tag. Job Ubuntu tải bộ firmware lên mục **Artifacts**
-với tên `esp32-s3`.
+build firmware trên Ubuntu từ commit của tag. Build xong, workflow đính kèm
+`esp32-s3.zip` vào release của tag đó, và tự tạo release nếu chưa có.
 
-1. Đăng nhập GitHub, mở **Actions → Native firmware**, chọn lần chạy của đúng tag.
-   Trong mục **Artifacts**, bấm **esp32-s3** để tải ZIP.
+1. Mở **Releases** trên GitHub, chọn đúng tag. Trong mục **Assets**, bấm
+   **esp32-s3.zip** để tải. Nếu file chưa có, chờ workflow chạy xong.
 2. Giữ nguyên file `esp32-s3.zip`. Với bản thử van, để máy cà phê rời khỏi bo vì
    GPIO4 sẽ tự đổi mức sau khi nạp. Cắm một ESP32-S3 qua USB và đóng monitor đang giữ cổng.
 3. Mở terminal trong thư mục tải về. Với Python 3.11 (có `venv` và `pip`) và
@@ -91,9 +91,11 @@ python esp32-s3.zip
 Trên macOS/Linux, dùng `python3` nếu đó là tên lệnh Python. File ZIP tự chuẩn bị
 `esptool` trong thư mục tạm, tìm cổng USB Serial/JTAG, nạp các file theo
 `flasher_args.json` rồi khởi động lại bo. Nếu có nhiều bo, chỉ định cổng của bo cần
-nạp, ví dụ `python esp32-s3.zip --port COM7`. Cách này áp dụng cho artifact của
-các tag có trình nạp Python trong ZIP.
-[Hướng dẫn tải artifact của GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts/)
+nạp, ví dụ `python esp32-s3.zip --port COM7`. Cách này áp dụng cho các
+tag có trình nạp Python trong ZIP.
+
+Bản build của branch và pull request không có release. Tải ZIP của chúng trong mục
+**Artifacts** của lần chạy tương ứng tại **Actions → Native firmware**.
 
 ## Nạp bản build tại máy và xem log
 
