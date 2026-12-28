@@ -51,6 +51,12 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </section>
 </div>
 <section>
+<h2>Tài nguyên ESP32-S3</h2>
+<div class="row"><span>Heap RAM nội bộ dùng chung</span><b id="heap-usage">—</b></div>
+<div class="row"><span>Tải CPU Core 0</span><b id="core0-load">—</b></div>
+<div class="row"><span>Tải CPU Core 1</span><b id="core1-load">—</b></div>
+</section>
+<section>
 <h2>Gia nhiệt nồi hơi</h2>
 <p>Chưa có điều khiển nhiệt độ tự động. Phép thử tín hiệu SSR nằm trong Function Tests.</p>
 </section>
@@ -214,7 +220,21 @@ async function call(path, body, timeout) {
   }
 }
 
+function renderTelemetry(telemetry) {
+  const { heap_used_bytes: used, heap_total_bytes: total } = telemetry ?? {};
+  const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+  const kib = bytes => number.format(bytes / 1024);
+  const percent = value => `${number.format(value)}%`;
+  $('heap-usage').textContent = Number.isFinite(used) && Number.isFinite(total) && total > 0
+    ? `${kib(used)} / ${kib(total)} KiB · ${percent(100 * used / total)}` : '—';
+  for (const core of [0, 1]) {
+    const load = telemetry?.[`core${core}_load_percent`];
+    $(`core${core}-load`).textContent = Number.isFinite(load) ? percent(load) : '—';
+  }
+}
+
 function render() {
+  renderTelemetry(status?.telemetry);
   const { wifi, update } = status;
   if (initialPage) {
     initialPage = false;
@@ -307,6 +327,7 @@ async function refresh() {
       }
     } catch {
       deviceOnline = false;
+      renderTelemetry(null);
       show('offline', restartFrom === null);
       $('valve-state').textContent = 'Không đọc được · mất kết nối';
       $('valve-start').disabled = true;

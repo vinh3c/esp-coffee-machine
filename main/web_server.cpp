@@ -12,7 +12,11 @@
 #include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "sdkconfig.h"
 
@@ -169,6 +173,53 @@ esp_err_t get_page(httpd_req_t *request)
     return httpd_resp_sendstr(request, index_html);
 }
 
+void add_telemetry(cJSON *root)
+{
+    cJSON *telemetry = cJSON_AddObjectToObject(root, "telemetry");
+    constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    const size_t total = heap_caps_get_total_size(caps);
+    const size_t free = heap_caps_get_free_size(caps);
+    cJSON_AddNumberToObject(telemetry, "heap_used_bytes", total - free);
+    cJSON_AddNumberToObject(telemetry, "heap_total_bytes", total);
+
+    double load[] = {-1, -1};
+#if configGENERATE_RUN_TIME_STATS && CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER \
+    && CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64 && !CONFIG_FREERTOS_SMP
+    // Only the HTTP server task calls this. Share a sampling window across clients.
+    static int64_t sampled_at;
+    static configRUN_TIME_COUNTER_TYPE previous_idle[configNUMBER_OF_CORES];
+    static double last_load[] = {-1, -1};
+    const int64_t now = esp_timer_get_time();
+    const int64_t elapsed = now - sampled_at;
+    if (!sampled_at || elapsed >= 1000000) {
+        for (BaseType_t core = 0; core < configNUMBER_OF_CORES; ++core) {
+            const auto idle = ulTaskGetIdleRunTimeCounterForCore(core);
+            const auto delta = idle - previous_idle[core];
+            last_load[core] = -1;
+            if (sampled_at && elapsed <= 10000000 && idle >= previous_idle[core]) {
+                // Idle time is posted at context switches, so a delta can include
+                // an idle slice that began just before the window.
+                last_load[core] = delta >= static_cast<uint64_t>(elapsed)
+                    ? 0 : 100.0 * (elapsed - delta) / elapsed;
+            }
+            previous_idle[core] = idle;
+        }
+        sampled_at = now;
+    }
+    for (BaseType_t core = 0; core < configNUMBER_OF_CORES; ++core) {
+        load[core] = last_load[core];
+    }
+#endif
+    const char *keys[] = {"core0_load_percent", "core1_load_percent"};
+    for (size_t core = 0; core < 2; ++core) {
+        if (load[core] < 0) {
+            cJSON_AddNullToObject(telemetry, keys[core]);
+        } else {
+            cJSON_AddNumberToObject(telemetry, keys[core], load[core]);
+        }
+    }
+}
+
 esp_err_t get_status(httpd_req_t *request)
 {
     // Somebody can reach this firmware, so another update is possible: keep it.
@@ -200,6 +251,7 @@ esp_err_t get_status(httpd_req_t *request)
     const Output active = function_tests::active_output();
     cJSON_AddBoolToObject(tests, "valve_active", active == Output::valve);
     cJSON_AddBoolToObject(tests, "heater_active", active == Output::heater);
+    add_telemetry(root);
     return send_json(request, root);
 }
 
