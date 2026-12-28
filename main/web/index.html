@@ -117,7 +117,7 @@ async function call(path, body) {
     const response = await fetch(path, options);
     const data = await response.json();
     if (response.status === 401) {
-      if (askPassword('Mật khẩu thiết bị chưa đúng, nhập lại')) continue;
+      if (askPassword(password ? 'Mật khẩu thiết bị chưa đúng, nhập lại' : 'Nhập mật khẩu thiết bị')) continue;
       throw new Error('password');
     }
     if (!response.ok) throw new Error(data.error);
