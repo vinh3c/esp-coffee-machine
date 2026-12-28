@@ -1,4 +1,5 @@
 #include "web_server.h"
+#include "board.h"
 #include "function_tests.h"
 
 #include "updater.h"
@@ -182,6 +183,8 @@ struct FlashCapacity {
     uint32_t image_bytes = 0;
 };
 
+FlashCapacity flash;
+
 FlashCapacity read_flash_capacity()
 {
     FlashCapacity capacity;
@@ -210,7 +213,6 @@ void add_telemetry(cJSON *root)
     cJSON_AddNumberToObject(telemetry, "heap_used_bytes", total - free);
     cJSON_AddNumberToObject(telemetry, "heap_total_bytes", total);
 
-    static const FlashCapacity flash = read_flash_capacity();
     cJSON *storage = cJSON_AddObjectToObject(telemetry, "flash");
     if (flash.chip_bytes) {
         cJSON_AddNumberToObject(storage, "chip_bytes", flash.chip_bytes);
@@ -286,9 +288,23 @@ esp_err_t get_status(httpd_req_t *request)
     cJSON_AddStringToObject(u, "error", update.error.c_str());
     cJSON_AddStringToObject(u, "rolled_back", update.rolled_back.c_str());
     cJSON *tests = cJSON_AddObjectToObject(root, "tests");
-    const Output active = function_tests::active_output();
-    cJSON_AddBoolToObject(tests, "valve_active", active == Output::valve);
-    cJSON_AddBoolToObject(tests, "heater_active", active == Output::heater);
+    const auto control = function_tests::status();
+    cJSON_AddBoolToObject(tests, "supported", board::has_test_outputs);
+    cJSON_AddBoolToObject(tests, "valve_active", control.active == Output::valve);
+    cJSON_AddBoolToObject(tests, "heater_active", control.active == Output::heater);
+    cJSON_AddBoolToObject(tests, "pending", control.pending != Output::none);
+    cJSON *timing = cJSON_AddObjectToObject(root, "control");
+    cJSON_AddNumberToObject(timing, "core", board::control_core);
+    cJSON_AddNumberToObject(timing, "priority", board::control_priority);
+    cJSON_AddNumberToObject(timing, "period_us", control.timing.period_us);
+    cJSON_AddNumberToObject(timing, "cycles", control.timing.cycles);
+    cJSON_AddNumberToObject(timing, "last_interval_us", control.timing.last_interval_us);
+    cJSON_AddNumberToObject(timing, "max_jitter_us", control.timing.max_jitter_us);
+    cJSON_AddNumberToObject(timing, "missed_periods", control.timing.missed_periods);
+    cJSON_AddNumberToObject(timing, "max_work_us", control.timing.max_work_us);
+    cJSON_AddNumberToObject(timing, "work_deadline_misses", control.timing.work_deadline_misses);
+    cJSON_AddNumberToObject(timing, "max_cutoff_late_us", control.timing.max_cutoff_late_us);
+    cJSON_AddNumberToObject(timing, "dropped_starts", control.timing.dropped_starts);
     add_telemetry(root);
     return send_json(request, root);
 }
@@ -297,6 +313,9 @@ esp_err_t post_output_test(httpd_req_t *request, Output output)
 {
     if (!authorized(request)) {
         return deny(request);
+    }
+    if (!board::has_test_outputs) {
+        return reply(request, "503 Service Unavailable", "outputs_unavailable");
     }
     const Json json = read_json(request);
     const std::string action = json ? text_field(json, "action") : "";
@@ -308,9 +327,7 @@ esp_err_t post_output_test(httpd_req_t *request, Output output)
     if (action != "start") {
         return reply(request, "400 Bad Request", "invalid");
     }
-    const updater::State state = updater::status().state;
-    if (state == updater::State::checking || state == updater::State::installing
-        || state == updater::State::restarting || !function_tests::start(output)) {
+    if (!function_tests::start(output)) {
         return reply(request, "409 Conflict", "busy");
     }
     return reply(request, "202 Accepted");
@@ -378,7 +395,7 @@ esp_err_t post_check(httpd_req_t *request)
     if (!httpd_req_get_hdr_value_len(request, "Content-Type")) {
         return reply(request, "400 Bad Request", "invalid");
     }
-    return function_tests::active_output() == Output::none && updater::check()
+    return updater::check()
         ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
 }
 
@@ -392,7 +409,7 @@ esp_err_t post_install(httpd_req_t *request)
     if (version.empty()) {
         return reply(request, "400 Bad Request", "invalid");
     }
-    return function_tests::active_output() == Output::none && updater::install(version)
+    return updater::install(version)
         ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
 }
 
@@ -413,7 +430,8 @@ esp_err_t post_firmware(httpd_req_t *request)
     if (!authorized(request)) {
         return deny(request);
     }
-    if (function_tests::active_output() != Output::none) {
+    const auto control = function_tests::status();
+    if (control.active != Output::none || control.pending != Output::none) {
         return reply(request, "409 Conflict", "busy");
     }
     if (!updater::install_from(read_upload, request, request->content_len)) {
@@ -440,7 +458,9 @@ esp_err_t on_missing(httpd_req_t *request, httpd_err_code_t)
 
 void start()
 {
+    flash = read_flash_capacity();
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.core_id = board::wifi_core;
     config.stack_size = 8192;
     config.max_uri_handlers = 10;
     config.lru_purge_enable = true;

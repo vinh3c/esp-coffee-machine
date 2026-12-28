@@ -1,6 +1,7 @@
 #include "pressure_relief_valve.h"
 
 #include "driver/gpio.h"
+#include "esp_attr.h"
 #include "esp_err.h"
 #include "esp_log.h"
 
@@ -21,13 +22,11 @@ void initialize()
 
 void turn_on()
 {
-    ESP_ERROR_CHECK(gpio_set_level(control_pin, active_level));
-    ESP_LOGI("valve", "Command ON (GPIO4 LOW)");
+    gpio_set_level(control_pin, active_level);
 }
 
-void turn_off()
+void IRAM_ATTR turn_off()
 {
-    ESP_ERROR_CHECK(gpio_set_level(control_pin, inactive_level));
-    ESP_LOGI("valve", "Command OFF (GPIO4 HIGH)");
+    gpio_set_level(control_pin, inactive_level);
 }
 }

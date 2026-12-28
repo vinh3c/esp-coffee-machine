@@ -30,5 +30,5 @@ bool install_from(Reader read, void *context, size_t size);
 // Keeps a newly installed image. Until this is called, any reset returns to
 // the previous one.
 void confirm();
-[[noreturn]] void roll_back();
+void roll_back();
 }

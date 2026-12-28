@@ -1,6 +1,7 @@
 #include "updater.h"
 
-#include "pressure_relief_valve.h"
+#include "board.h"
+#include "function_tests.h"
 #include "version.h"
 
 #include <algorithm>
@@ -48,6 +49,7 @@ void fail(const char *error)
         s.state = State::failed;
         s.error = error;
     });
+    function_tests::release_flash();
     busy = false;
 }
 
@@ -64,17 +66,16 @@ bool same_project(const esp_app_desc_t &image)
 
 void restart_soon()
 {
-    pressure_relief_valve::turn_off();
     update_status([](Status &s) {
         s.state = State::restarting;
         s.progress = 100;
     });
     const auto restart = [](void *) {
         vTaskDelay(pdMS_TO_TICKS(2000));  // Let the page read the final status.
-        pressure_relief_valve::turn_off();
         esp_restart();
     };
-    if (xTaskCreate(restart, "restart", 3072, nullptr, 5, nullptr) != pdPASS) {
+    if (xTaskCreatePinnedToCore(restart, "restart", 3072, nullptr, 5, nullptr,
+                                board::wifi_core) != pdPASS) {
         esp_restart();
     }
 }
@@ -128,6 +129,7 @@ void check_job(void *)
             s.latest = latest;
             s.state = newer ? State::available : State::current;
         });
+        function_tests::release_flash();
         busy = false;
     }
     vTaskDelete(nullptr);
@@ -135,7 +137,6 @@ void check_job(void *)
 
 void download(esp_https_ota_handle_t handle)
 {
-    pressure_relief_valve::turn_off();
     const int size = esp_https_ota_get_image_size(handle);
     int last_read = 0;
     int64_t last_progress = esp_timer_get_time();
@@ -183,6 +184,10 @@ bool begin_job(State state)
     if (busy.exchange(true)) {
         return false;
     }
+    if (!function_tests::try_reserve_flash()) {
+        busy = false;
+        return false;
+    }
     update_status([state](Status &s) {
         s.state = state;
         s.progress = 0;
@@ -193,7 +198,8 @@ bool begin_job(State state)
 
 bool run_job(TaskFunction_t job)
 {
-    if (xTaskCreate(job, "update", 10240, nullptr, 4, nullptr) != pdPASS) {
+    if (xTaskCreatePinnedToCore(job, "update", 10240, nullptr, 4, nullptr,
+                                board::wifi_core) != pdPASS) {
         fail("out_of_memory");
         return false;
     }
@@ -206,6 +212,10 @@ void initialize()
     esp_ota_img_states_t state;
     confirmed = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) != ESP_OK
         || state != ESP_OTA_IMG_PENDING_VERIFY;
+    if (!confirmed) {
+        // Hold across the trial until confirmation or rollback has written OTA data.
+        function_tests::reserve_flash();
+    }
     esp_app_desc_t image;
     const esp_partition_t *invalid = esp_ota_get_last_invalid_partition();
     if (invalid && esp_ota_get_partition_description(invalid, &image) == ESP_OK) {
@@ -260,12 +270,14 @@ bool install_from(Reader read, void *context, size_t size)
         filled += count;
     }
     esp_app_desc_t image;
+    esp_image_header_t header;
+    std::memcpy(&header, buffer.get(), sizeof(header));
     std::memcpy(&image, buffer.get() + descriptor_at, sizeof(image));
-    if (image.magic_word != ESP_APP_DESC_MAGIC_WORD || !same_project(image)) {
+    if (header.magic != ESP_IMAGE_HEADER_MAGIC || header.chip_id != CONFIG_IDF_FIRMWARE_CHIP_ID
+        || image.magic_word != ESP_APP_DESC_MAGIC_WORD || !same_project(image)) {
         fail("invalid_image");
         return false;
     }
-    pressure_relief_valve::turn_off();
     esp_ota_handle_t handle;
     if (esp_ota_begin(partition, OTA_WITH_SEQUENTIAL_WRITES, &handle) != ESP_OK) {
         fail("flash_failed");
@@ -303,14 +315,17 @@ void confirm()
 {
     if (!confirmed.exchange(true)) {
         ESP_ERROR_CHECK(esp_ota_mark_app_valid_cancel_rollback());
+        function_tests::release_flash();
         ESP_LOGI(tag, "Firmware confirmed");
     }
 }
 
 void roll_back()
 {
+    if (confirmed.exchange(true)) {
+        return;
+    }
     ESP_LOGE(tag, "Firmware on trial never became reachable; returning to the previous one");
-    pressure_relief_valve::turn_off();
     esp_ota_mark_app_invalid_rollback_and_reboot();
     esp_restart();
 }

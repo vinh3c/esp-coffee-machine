@@ -1,4 +1,6 @@
 #include "wifi_manager.h"
+#include "board.h"
+#include "function_tests.h"
 
 #include "portal_dns.h"
 
@@ -95,6 +97,7 @@ void on_event(void *, esp_event_base_t base, int32_t id, void *data)
 
 void load_settings()
 {
+    function_tests::FlashGuard flash;
     nvs_handle_t nvs;
     ESP_ERROR_CHECK(nvs_open("device", NVS_READWRITE, &nvs));
     size_t size = sizeof(saved);
@@ -122,6 +125,7 @@ void load_settings()
 
 void store_network(const Credentials *credentials)
 {
+    function_tests::FlashGuard flash;
     nvs_handle_t nvs;
     esp_err_t result = nvs_open("device", NVS_READWRITE, &nvs);
     if (result == ESP_OK) {
@@ -140,6 +144,7 @@ void store_network(const Credentials *credentials)
 // Null restores the generated password.
 bool store_web_password(const char *value)
 {
+    function_tests::FlashGuard flash;
     nvs_handle_t nvs;
     esp_err_t result = nvs_open("device", NVS_READWRITE, &nvs);
     if (result == ESP_OK) {
@@ -435,7 +440,8 @@ void start()
         s.state = have_saved ? State::connecting : State::unconfigured;
     });
     portal_dns::start(address.ip.addr);
-    ESP_ERROR_CHECK(xTaskCreate(manage, "wifi_manager", 6144, nullptr, 5, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(manage, "wifi_manager", 6144, nullptr, 5, nullptr,
+                                           board::wifi_core) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
 
 Status status()
