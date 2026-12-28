@@ -1,8 +1,10 @@
 #pragma once
 #include <cstdint>
 using esp_timer_handle_t = void *;
+enum { ESP_TIMER_TASK, ESP_TIMER_ISR };
 struct esp_timer_create_args_t {
     void (*callback)(void *);
+    int dispatch_method;
     const char *name;
 };
 int64_t esp_timer_get_time();

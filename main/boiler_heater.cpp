@@ -1,6 +1,7 @@
 #include "boiler_heater.h"
 
 #include "driver/gpio.h"
+#include "esp_attr.h"
 #include "esp_err.h"
 
 namespace boiler_heater {
@@ -10,17 +11,17 @@ constexpr gpio_num_t control_pin = GPIO_NUM_5;
 
 void initialize()
 {
-    turn_off();
+    ESP_ERROR_CHECK(gpio_set_level(control_pin, 0));
     ESP_ERROR_CHECK(gpio_set_direction(control_pin, GPIO_MODE_OUTPUT));
 }
 
 void turn_on()
 {
-    ESP_ERROR_CHECK(gpio_set_level(control_pin, 1));
+    gpio_set_level(control_pin, 1);
 }
 
-void turn_off()
+void IRAM_ATTR turn_off()
 {
-    ESP_ERROR_CHECK(gpio_set_level(control_pin, 0));
+    gpio_set_level(control_pin, 0);
 }
 }

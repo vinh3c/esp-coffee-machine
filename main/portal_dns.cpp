@@ -1,4 +1,5 @@
 #include "portal_dns.h"
+#include "board.h"
 
 #include "dns_reply.h"
 
@@ -49,6 +50,7 @@ void serve(void *)
 void start(uint32_t ip)
 {
     address = ip;
-    ESP_ERROR_CHECK(xTaskCreate(serve, "portal_dns", 4096, nullptr, 4, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(serve, "portal_dns", 4096, nullptr, 4, nullptr,
+                                           board::wifi_core) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
 }

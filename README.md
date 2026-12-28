@@ -43,10 +43,70 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
 - **Function Tests** (`/#tests`): kiểm tra từng module khi đấu dây và setup. Hiện có nút
   **Thử van 2 giây** cho van xả áp qua GPIO4 (kích mức thấp) và **Thử SSR 2 giây**
   cho tín hiệu gia nhiệt qua GPIO5 (kích mức cao). Mỗi mục có nút **Dừng / OFF**.
-  Bộ hẹn giờ chạy trên ESP32, tự trả OFF sau 2 giây dù đóng trang hoặc mất Wi-Fi.
-  Chỉ một phép thử chạy tại một thời điểm. Bấm thử lặp không kéo dài thời gian.
-  Kiểm tra hoặc cài firmware và các phép thử không chạy đồng thời.
+  Trạng thái hiển thị lệnh GPIO; chưa có phản hồi từ tải.
+  Bộ hẹn giờ trên ESP32 vẫn chạy khi đóng trang hoặc mất Wi-Fi.
   Dừng vẫn dùng được trong lúc cập nhật. Dùng cùng mật khẩu và quy tắc truy cập như Settings.
+
+### Lịch điều khiển và hạn tắt đầu ra
+
+Firmware hiện điều khiển hai xung thử, van GPIO4 và SSR gia nhiệt GPIO5. Chưa có
+lệnh bơm, chu trình pha, hoặc cảm biến. Các chân này áp dụng cho ESP32-S3 trong
+repo. Bản dựng thử cho họ chip khác không cấu hình đầu ra hoặc chân BOOT để xóa
+Wi-Fi. Target phát hành vẫn là ESP32-S3.
+
+- Với cấu hình ESP-IDF 5.4.1 của repo, FreeRTOS chạy 100 Hz. Task
+  `brew_control` chạy mỗi tick (danh nghĩa 10 ms), trên lõi 1 ở ưu tiên 23.
+  Task Wi-Fi (23), lwIP (18), HTTP và Wi-Fi manager (5), DNS cổng cài đặt và
+  OTA nền (4), mDNS (1), task timer SDK (22) và ngắt ESP Timer dùng lõi 0 theo
+  cấu hình mặc định. Ưu tiên 24 dành cho IPC của SDK. Với cấu hình một lõi,
+  `brew_control` dùng lõi 0 ở ưu tiên 22 để Wi-Fi vẫn có thể chạy ở 23.
+  Nếu đổi lõi Wi-Fi trong menuconfig, kiểm tra cả affinity của lwIP, mDNS và
+  timer SDK. Với thư mục build đã có `sdkconfig`, bật
+  `CONFIG_ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD` và
+  `CONFIG_GPIO_CTRL_FUNC_IN_IRAM`, hoặc dựng trong thư mục build mới để áp
+  dụng `sdkconfig.defaults`.
+- Lệnh Start trả về 202 khi vào ô chờ duy nhất. Task điều khiển nhận lệnh ở
+  chu kỳ kế tiếp. Lệnh chưa thực thi sau ba chu kỳ hết hiệu lực. Lệnh trùng
+  hoặc lệnh còn lại không kéo dài hay chồng xung đang chạy. Dừng hủy lệnh
+  Start đang chờ hoặc yêu cầu OFF ở lần chạy kế tiếp của task.
+- GPIO chỉ được bật sau khi đặt thành công timer một lần 2 giây. Ngắt timer
+  tắt GPIO bằng mã IRAM. Task điều khiển cũng kiểm tra hạn theo đồng hồ
+  đơn điệu tại mỗi chu kỳ. Mã ngắt thực hiện ít thao tác, cùng một vùng
+  critical section ngắn với task để bỏ qua ngắt cũ khi một xung mới đã bắt đầu.
+  [ESP Timer trong ESP-IDF 5.4.1](https://docs.espressif.com/projects/esp-idf/en/v5.4.1/esp32s3/api-reference/system/esp_timer.html)
+- Đường ghi NVS chặn lệnh Start mới và chờ xung đã nhận kết thúc ở task gọi.
+  OTA chỉ bắt đầu khi đầu ra và ô chờ đều trống. Cần giữ quyền ghi flash
+  đến hết công việc, gồm cả xác nhận, rollback và thời gian chờ khởi động lại.
+  Số liệu flash được đọc trước khi HTTP nhận lệnh. Truy cập flash có thể
+  tạm dừng các task trên cả hai lõi. Ngắt IRAM là đường tắt độc lập với HTTP và
+  vòng định kỳ, nhưng vẫn có thể trễ khi ngắt bị che. Hạn 2 giây và chu kỳ
+  10 ms là thời điểm mục tiêu. Timing cực đại và trạng thái vật lý cần đo
+  riêng trên phần cứng.
+  [Ràng buộc tác vụ khi truy cập SPI flash](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/peripherals/spi_flash/spi_flash_concurrency.html)
+
+Tích hợp đọc cảm biến tại điểm được đánh dấu trong `control_task`
+(`main/function_tests.cpp`). Lấy mẫu sẵn có cùng timestamp, hoặc tiến một
+bước đọc không chặn mỗi chu kỳ. Dành tối đa 1 ms mỗi chu kỳ cho phần này
+và xác minh ngân sách với cảm biến thực. Đưa giao dịch bus cần chờ sang task
+thu nhận với timeout hữu hạn, rồi đưa mẫu mới nhất về bộ điều khiển.
+Khi bổ sung điều khiển pha, kiểm tra tuổi và tính hợp lệ của mẫu trước khi
+cấp điện cho đầu ra. Giữ đường tắt theo hạn độc lập với việc thu nhận.
+
+`GET /api/status` trả về `control` với lõi, ưu tiên và các bộ đếm từ lúc boot.
+`period_us` là chu kỳ danh nghĩa, `last_interval_us` là khoảng cách giữa
+hai lần chạy và `max_jitter_us` là độ lệch tuyệt đối lớn nhất giữa khoảng
+cách đó và chu kỳ danh nghĩa. `missed_periods` ước lượng số chu kỳ bị bỏ
+qua bằng cách làm tròn khoảng cách theo chu kỳ. `max_work_us` đo phần xử
+lý trong mỗi chu kỳ trước khi ghi số liệu. `work_deadline_misses` đếm các
+lần xử lý chiếm ít nhất trọn một chu kỳ. `max_cutoff_late_us` đo độ trễ
+lớn nhất từ hạn tắt đến lệnh OFF theo hạn. `dropped_starts` đếm lệnh hết
+hạn hoặc không đặt được timer.
+
+Khi có quyền chạy trên bo thử, giữ đầu ra OFF và ghi `control` trong một
+phút ở chế độ thăm dò thông thường, rồi một phút với nhiều client song song
+tải trang và `/api/status`. Ghi chênh lệch bộ đếm missed, các mức cực đại và
+cấu hình lõi. Đo độ rộng xung và thời gian Dừng bằng dụng cụ đo GPIO trên bo
+thử chỉ khi phép thử tín hiệu GPIO được cho phép, với tải rời khỏi bo.
 
 Trạng thái ON/OFF trong Function Tests là **lệnh điện**. Chỉ thử van khi tải đã sẵn sàng và
 máy không pha. Khi thử tín hiệu gia nhiệt, giữ tải điện trở ngắt khỏi SSR. Bơm và cảm biến nhiệt độ, áp suất

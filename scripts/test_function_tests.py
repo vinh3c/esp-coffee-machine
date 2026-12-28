@@ -1,4 +1,4 @@
-"""Exercise bench pulses with a simulated timer and GPIO driver."""
+"""Exercise the control mailbox, flash interlocks and cutoffs with a simulated clock."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -25,7 +25,7 @@ class FunctionTests(unittest.TestCase):
     def test_duplicate_start_does_not_extend_pulse(self):
         subprocess.run([self.binary, "duplicate"], check=True)
 
-    def test_stop_is_immediate_and_repeatable(self):
+    def test_stop_cancels_queued_start_or_stops_by_next_cycle(self):
         subprocess.run([self.binary, "stop"], check=True)
 
     def test_stale_callback_does_not_stop_new_test(self):
@@ -36,3 +36,9 @@ class FunctionTests(unittest.TestCase):
 
     def test_heater_boot_timeout_stop_and_valve_interlock(self):
         subprocess.run([self.binary, "heater"], check=True)
+
+    def test_periodic_fallback_stops_when_interrupt_does_not_run(self):
+        subprocess.run([self.binary, "fallback"], check=True)
+
+    def test_flash_waits_for_cutoff_and_blocks_new_output_commands(self):
+        subprocess.run([self.binary, "flash"], check=True)
