@@ -20,6 +20,7 @@ extern const char index_html[] asm("_binary_index_html_start");
 
 namespace web_server {
 namespace {
+using function_tests::Output;
 constexpr char password_header[] = "X-Device-Password";
 
 struct JsonDeleter {
@@ -196,11 +197,13 @@ esp_err_t get_status(httpd_req_t *request)
     cJSON_AddStringToObject(u, "error", update.error.c_str());
     cJSON_AddStringToObject(u, "rolled_back", update.rolled_back.c_str());
     cJSON *tests = cJSON_AddObjectToObject(root, "tests");
-    cJSON_AddBoolToObject(tests, "valve_active", function_tests::valve_active());
+    const Output active = function_tests::active_output();
+    cJSON_AddBoolToObject(tests, "valve_active", active == Output::valve);
+    cJSON_AddBoolToObject(tests, "heater_active", active == Output::heater);
     return send_json(request, root);
 }
 
-esp_err_t post_valve_test(httpd_req_t *request)
+esp_err_t post_output_test(httpd_req_t *request, Output output)
 {
     if (!authorized(request)) {
         return deny(request);
@@ -209,7 +212,7 @@ esp_err_t post_valve_test(httpd_req_t *request)
     const std::string action = json ? text_field(json, "action") : "";
     // Stop remains available during updates and is safe to repeat.
     if (action == "stop") {
-        function_tests::stop_valve();
+        function_tests::stop(output);
         return reply(request, "200 OK");
     }
     if (action != "start") {
@@ -217,10 +220,20 @@ esp_err_t post_valve_test(httpd_req_t *request)
     }
     const updater::State state = updater::status().state;
     if (state == updater::State::checking || state == updater::State::installing
-        || state == updater::State::restarting || !function_tests::start_valve()) {
+        || state == updater::State::restarting || !function_tests::start(output)) {
         return reply(request, "409 Conflict", "busy");
     }
     return reply(request, "202 Accepted");
+}
+
+esp_err_t post_valve_test(httpd_req_t *request)
+{
+    return post_output_test(request, Output::valve);
+}
+
+esp_err_t post_heater_test(httpd_req_t *request)
+{
+    return post_output_test(request, Output::heater);
 }
 
 esp_err_t get_networks(httpd_req_t *request)
@@ -275,7 +288,7 @@ esp_err_t post_check(httpd_req_t *request)
     if (!httpd_req_get_hdr_value_len(request, "Content-Type")) {
         return reply(request, "400 Bad Request", "invalid");
     }
-    return !function_tests::valve_active() && updater::check()
+    return function_tests::active_output() == Output::none && updater::check()
         ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
 }
 
@@ -289,7 +302,7 @@ esp_err_t post_install(httpd_req_t *request)
     if (version.empty()) {
         return reply(request, "400 Bad Request", "invalid");
     }
-    return !function_tests::valve_active() && updater::install(version)
+    return function_tests::active_output() == Output::none && updater::install(version)
         ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
 }
 
@@ -310,7 +323,7 @@ esp_err_t post_firmware(httpd_req_t *request)
     if (!authorized(request)) {
         return deny(request);
     }
-    if (function_tests::valve_active()) {
+    if (function_tests::active_output() != Output::none) {
         return reply(request, "409 Conflict", "busy");
     }
     if (!updater::install_from(read_upload, request, request->content_len)) {
@@ -353,6 +366,7 @@ void start()
         {"/api/update/install", HTTP_POST, post_install, nullptr},
         {"/api/firmware", HTTP_POST, post_firmware, nullptr},
         {"/api/tests/valve", HTTP_POST, post_valve_test, nullptr},
+        {"/api/tests/heater", HTTP_POST, post_heater_test, nullptr},
     };
     for (const httpd_uri_t &route : routes) {
         ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));

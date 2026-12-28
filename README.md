@@ -15,7 +15,7 @@ PSRAM chưa bật.
 4. Lưu địa chỉ IP và mật khẩu trang web hiện trên trang, rồi mở `http://coffee.local/`
    từ Wi-Fi nhà. Nếu điện thoại không hỗ trợ mDNS, dùng IP.
 
-Mật khẩu trang web dùng để cập nhật, đổi cài đặt hoặc thử van từ mạng nhà, và đổi được trong **Settings**.
+Mật khẩu trang web dùng để cập nhật, đổi cài đặt hoặc chạy Function Tests từ mạng nhà, và đổi được trong **Settings**.
 Ban đầu nó giống mật khẩu gốc của mạng cài đặt. Đổi nó không làm đổi mật khẩu mạng cài đặt, nên
 mã QR vẫn dùng được. Nếu để trống, ai trong mạng nhà cũng nạp được firmware. Trang dùng HTTP không mã hóa, nên chỉ dùng trong mạng tin cậy và không mở cổng ra Internet.
 
@@ -37,18 +37,20 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
 
 - **Dashboard** (`/#dashboard`): dành cho nhiệt độ, áp suất và shot đang pha. Hiện chưa tích hợp
   cảm biến hoặc điều khiển pha nên hiển thị chưa có dữ liệu, không hiển thị số đo giả.
+  Mục **Gia nhiệt nồi hơi** dẫn tới phép thử tín hiệu SSR trong Function Tests.
 - **Settings** (`/#settings`): Wi-Fi, mật khẩu trang web, version và cập nhật OTA như trước.
   Khi vào mạng cài đặt hoặc chưa cấu hình Wi-Fi, trang tự mở Settings nếu chưa chọn mục khác.
 - **Function Tests** (`/#tests`): kiểm tra từng module khi đấu dây và setup. Hiện có nút
-  **Thử van 2 giây** và **Dừng / OFF** cho van xả áp qua GPIO4, SSR kích mức thấp.
+  **Thử van 2 giây** cho van xả áp qua GPIO4 (kích mức thấp) và **Thử SSR 2 giây**
+  cho tín hiệu gia nhiệt qua GPIO5 (kích mức cao). Mỗi mục có nút **Dừng / OFF**.
   Bộ hẹn giờ chạy trên ESP32, tự trả OFF sau 2 giây dù đóng trang hoặc mất Wi-Fi.
-  Bấm thử lặp trong lúc đang chạy không kéo dài thời gian. Không cho bắt đầu thử khi đang
-  kiểm tra/cài firmware; cũng không cho bắt đầu kiểm tra/cài firmware khi van đang thử.
+  Chỉ một phép thử chạy tại một thời điểm. Bấm thử lặp không kéo dài thời gian.
+  Kiểm tra hoặc cài firmware và các phép thử không chạy đồng thời.
   Dừng vẫn dùng được trong lúc cập nhật. Dùng cùng mật khẩu và quy tắc truy cập như Settings.
 
-Trạng thái ON/OFF trong Function Tests là **lệnh điện**, không phải phản hồi vị trí van.
-Chỉ thử với tải đã sẵn sàng và máy không pha. Bơm, gia nhiệt, cảm biến nhiệt độ và áp suất
-chưa được tích hợp, chưa gán GPIO hoặc xác nhận dây nối; sẽ thêm phép thử khi có module cụ thể.
+Trạng thái ON/OFF trong Function Tests là **lệnh điện**. Chỉ thử van khi tải đã sẵn sàng và
+máy không pha. Khi thử tín hiệu gia nhiệt, giữ tải điện trở ngắt khỏi SSR. Bơm và cảm biến nhiệt độ, áp suất
+chưa được tích hợp hoặc gán GPIO.
 Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng báo lại; GND → DC− vẫn là
 đấu nối dự kiến. Chi tiết và các điểm cần xác minh nằm trong phần bench wiring bên dưới.
 
@@ -83,12 +85,13 @@ The host tests call the firmware functions with a simulated GPIO driver. They ch
 initialization latches GPIO4 HIGH before enabling output, ON drives it LOW, and OFF restores
 it to HIGH. Measuring the physical pin and checking the relay are separate bench tests.
 The function-test checks simulate the timer and valve driver to verify the two-second
-timeout, duplicate-start rejection, repeatable Stop, stale callbacks and timer-start failure.
+  timeout, duplicate-start rejection, repeatable Stop, stale callbacks and timer-start failure.
+  The heater checks also cover GPIO5 initialization and mutual exclusion between outputs.
 
 For browser checks against a simulated device, run
 `uv run --no-project --with playwright python tests/web/check_ui.py` on a machine with
 Microsoft Edge installed. This checks desktop/mobile navigation, preserved Settings forms,
-valve commands, update interlocks and connection loss/recovery without operating hardware.
+output commands, update interlocks and connection loss/recovery without operating hardware.
 
 ## Bench wiring and verification
 
@@ -109,6 +112,40 @@ The controller is an **ESP32-S3 Super Mini** powered through USB. The module is 
 An ohms or continuity reading across A1/B1 cannot verify switching of this AC SSR. [Omron SSR test guidance](https://www.ia.omron.com/support/faq/answer/18/faq02058/)
 
 ## Connecting to the coffee machine
+
+### Thử tín hiệu SSR gia nhiệt nồi hơi
+
+Repo gọi chức năng này là **gia nhiệt**. Tải dự kiến là điện trở gia nhiệt nồi hơi
+(*boiler heating element*), tên dùng trong sơ đồ dịch vụ Gaggia Classic 2018. Người dùng
+đã xác nhận máy là **Gaggia Classic E24**. Điện áp và sơ đồ đấu dây của máy cụ thể vẫn
+cần xác minh. Phép thử GPIO hoạt động độc lập với model máy.
+[Sơ đồ dịch vụ Gaggia](https://www.vendingbar.gr/vb2/wp-content/uploads/2025/06/SMA_GAGGIA-CLASSIC-2019_REV03_EN-1.pdf#page=9)
+· [Tài liệu Gaggiuino](https://gaggiuino.github.io/)
+
+| Module | GPIO | Trạng thái |
+| --- | --- | --- |
+| Driver đầu vào cho SSR MGR-1 D4825 | GPIO5 (pad 5), HIGH = ON | Firmware đã gán chân. Chưa xác nhận dây đấu hoặc driver. |
+
+GPIO5 có trên hàng chân của Super Mini thông dụng, hỗ trợ xuất số và còn trống trong
+repo trước thay đổi này. GPIO0 dùng cho BOOT, GPIO4 dùng cho van, GPIO19/20 dùng cho USB Serial/JTAG.
+GPIO5 tránh các chân strapping, bus flash và chân LED GPIO48 của biến thể thông dụng.
+Cần đối chiếu pad 5 và dây đã lắp trên bo thực tế trước khi chốt.
+[Pinout Super Mini](https://chiptron.eu/pinouts/esp32-s3-super-mini-pinout/)
+· [Bảng GPIO ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/v5.4.1/esp32s3/api-reference/peripherals/gpio.html)
+
+MGR công bố dòng D48 nhận 3–32 V DC ở đầu vào và đóng cắt tải AC. Thông số dòng
+điều khiển trên trang hãng là của D4840. Cần thông số riêng của D4825 và kiểm tra
+driver trước khi đấu. Chưa xác nhận kích trực tiếp bằng GPIO 3,3 V. Driver cần giữ SSR
+OFF khi GPIO thả nổi lúc reset hoặc mất nguồn ESP32, ví dụ bằng điện trở kéo xuống
+tại đầu vào logic kích mức cao phù hợp với driver.
+[Tài liệu MGR D48](https://mgrssr.com/mgr-1-d48.html)
+
+Để thử firmware, giữ tải điện trở gia nhiệt ngắt khỏi SSR và đo GPIO5 so với GND.
+Firmware đặt LOW trước khi bật chế độ đầu ra. **Thử SSR 2 giây** cho tín hiệu HIGH
+sau khi hẹn giờ thành công. Hết giờ hoặc bấm **Dừng / OFF** đưa tín hiệu về LOW.
+Trạng thái trên web là lệnh GPIO, chưa có phản hồi từ SSR. Trước khi kết nối tải,
+cần xác minh sơ đồ, driver, tải, tản nhiệt, cảm biến và các liên động nhiệt hiện hữu,
+kể cả bảo vệ quá nhiệt độc lập. Firmware hiện chưa điều khiển nhiệt độ.
 
 Release v1.1 and earlier switch the valve every five seconds as a bench test. Do not connect the machine while one of them is installed, and do not roll back to them. The current application commands OFF at startup and only energizes the valve when a user starts the two-second function test. The machine's control sequence is not implemented yet. Confirm the required valve state at startup, reset, power loss and the end of brewing.
 

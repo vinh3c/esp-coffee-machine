@@ -1,6 +1,6 @@
 idf_component_register(SRCS "app_main.cpp" "pressure_relief_valve.cpp" "wifi_manager.cpp"
                             "portal_dns.cpp" "dns_reply.cpp" "web_server.cpp" "updater.cpp"
-                            "version.cpp" "function_tests.cpp"
+                            "version.cpp" "function_tests.cpp" "boiler_heater.cpp"
                        INCLUDE_DIRS "."
                        EMBED_TXTFILES "web/index.html"
                        PRIV_REQUIRES esp_driver_gpio esp_wifi esp_netif esp_event nvs_flash

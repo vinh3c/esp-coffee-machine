@@ -1,4 +1,5 @@
 #include "pressure_relief_valve.h"
+#include "boiler_heater.h"
 #include "function_tests.h"
 #include "updater.h"
 #include "web_server.h"
@@ -6,6 +7,7 @@
 
 #include "driver/gpio.h"
 #include "esp_err.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -36,6 +38,8 @@ bool reachable()
 
 extern "C" void app_main()
 {
+    boiler_heater::initialize();
+    ESP_ERROR_CHECK(esp_register_shutdown_handler(boiler_heater::turn_off));
     pressure_relief_valve::initialize();
     function_tests::initialize();
     ESP_ERROR_CHECK(gpio_set_direction(boot_button, GPIO_MODE_INPUT));

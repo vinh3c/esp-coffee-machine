@@ -1,9 +1,11 @@
 #pragma once
 
 namespace function_tests {
-// Commands only: the valve has no physical position feedback.
+enum class Output { none, valve, heater };
+
+// Electrical commands only, with no physical feedback.
 void initialize();
-bool valve_active();
-bool start_valve();
-void stop_valve();
+Output active_output();
+bool start(Output output);
+void stop(Output output);
 }
