@@ -14,11 +14,16 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 HTML = (ROOT / "main" / "web" / "index.html").read_text(encoding="utf-8")
 BASE_STATUS = {
-    "version": "0.0.0-dev", "hostname": "coffee", "setup": False,
+    "version": "0.0.0-dev", "hostname": "coffee", "target": "esp32-s3", "setup": False,
     "password_required": True,
     "wifi": {"state": "connected", "ssid": "Bench Wi-Fi", "ip": "192.168.1.50", "error": ""},
     "update": {"state": "current", "latest": "", "progress": 0, "error": "", "rolled_back": ""},
     "tests": {"valve_active": False, "heater_active": False},
+    "telemetry": {
+        "cpu_count": 2, "core0_load_percent": 20, "core1_load_percent": 35,
+        "heap_used_bytes": 128 * 1024, "heap_total_bytes": 256 * 1024,
+        "flash": {"chip_bytes": 4 * 1024**2, "image_bytes": 1024**2, "slot_remaining_bytes": 512 * 1024},
+    },
 }
 
 
@@ -63,6 +68,11 @@ def check(browser, viewport):
     page.goto("http://coffee.local/")
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
     assert page.locator("#page-dashboard").is_visible()
+    assert page.locator("#device-target").inner_text() == "ESP32-S3"
+    assert page.locator("#core0-load").inner_text() == "20%"
+    assert page.locator("#core1-legend").is_visible()
+    assert page.locator("#core1-load").inner_text() == "35%"
+    assert "Core 0 và Core 1" in page.locator("#cpu-chart").get_attribute("aria-label")
     assert "Chưa tích hợp cảm biến" in page.locator("#page-dashboard").inner_text()
     page.get_by_role("link", name="Settings", exact=True).click()
     assert page.locator("#page-settings").is_visible()
@@ -122,6 +132,40 @@ def check(browser, viewport):
     context.close()
 
 
+def check_single_core(browser):
+    state = copy.deepcopy(BASE_STATUS)
+    state["target"] = "esp32-c3"
+    telemetry = state["telemetry"]
+    telemetry["cpu_count"] = 1
+    telemetry.pop("core1_load_percent")
+    telemetry["heap_total_bytes"] = 192 * 1024
+    telemetry["flash"]["chip_bytes"] = 8 * 1024**2
+    page = browser.new_page()
+    page.add_init_script("""
+        window.dashedCPU = false;
+        const setDash = CanvasRenderingContext2D.prototype.setLineDash;
+        CanvasRenderingContext2D.prototype.setLineDash = function(pattern) {
+            if (this.canvas.id === 'cpu-chart' && pattern.length) window.dashedCPU = true;
+            return setDash.call(this, pattern);
+        };
+    """)
+    page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+    page.route("http://coffee.local/api/status", lambda route: route.fulfill(json=state))
+    page.goto("http://coffee.local/")
+    page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
+    assert page.locator("#device-target").inner_text() == "ESP32-C3"
+    assert page.locator("#core0-load").inner_text() == "20%"
+    assert not page.locator("#core1-legend").is_visible()
+    assert "Core 1" not in page.locator("#cpu-chart").get_attribute("aria-label")
+    assert not page.evaluate("window.dashedCPU")
+    assert "128 / 192 KiB" in page.locator("#heap-usage").inner_text()
+    assert page.locator("#flash-chip").inner_text() == "8 MiB"
+    page.get_by_role("link", name="Settings", exact=True).click()
+    page.get_by_text("Cập nhật từ file .bin", exact=True).click()
+    assert page.locator("#file-label").inner_text() == "File firmware (esp32-c3.bin)"
+    page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
@@ -129,5 +173,7 @@ if __name__ == "__main__":
             for viewport in [{"width": 960, "height": 800}, {"width": 360, "height": 800}]:
                 check(browser, viewport)
                 print(f"Browser checks passed at {viewport['width']}px")
+            check_single_core(browser)
+            print("Browser checks passed for single-core telemetry")
         finally:
             browser.close()
