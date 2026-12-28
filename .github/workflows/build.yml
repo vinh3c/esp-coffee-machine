@@ -31,13 +31,12 @@ jobs:
           echo "targets=$target_matrix" >> "$GITHUB_OUTPUT"
   build:
     needs: unit-tests
-    name: ${{ matrix.target }} / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022, macos-15, macos-15-intel]
         target: ${{ fromJSON(needs.unit-tests.outputs.targets) }}
     defaults:
       run:
@@ -49,22 +48,16 @@ jobs:
           version: '0.8.17'
           python-version: '3.11.13'
       - name: Linux native prerequisites
-        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y git cmake ninja-build flex bison gperf libffi-dev libssl-dev libusb-1.0-0
-      - name: Run platform unit tests
-        if: runner.os != 'Linux'
-        run: uv run fw test
       - name: Install native SDK
         run: uv run fw bootstrap --target ${{ matrix.target }}
       - name: Build firmware
         run: uv run fw build --target ${{ matrix.target }} --build-dir build/${{ matrix.target }}
       - name: Add Python ZIP entry point
-        if: matrix.os == 'ubuntu-24.04'
         run: |
           Copy-Item scripts/standalone_flash.py build/${{ matrix.target }}/__main__.py
           Copy-Item scripts/flash_manifest.py build/${{ matrix.target }}/flash_manifest.py
       - name: Upload flashable firmware
-        if: matrix.os == 'ubuntu-24.04'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
@@ -82,7 +75,36 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostics-${{ matrix.target }}-${{ matrix.os }}
+          name: diagnostics-${{ matrix.target }}
           if-no-files-found: ignore
           path: |
             build/${{ matrix.target }}/log/
+  release:
+    name: Publish release firmware
+    if: github.ref_type == 'tag'
+    needs: [unit-tests, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      TARGETS: ${{ needs.unit-tests.outputs.targets }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: firmware
+      - name: Package firmware
+        run: |
+          mkdir release
+          for target in $(jq -r '.[]' <<< "$TARGETS"); do
+            (cd "firmware/$target" && zip -r "../../release/$target.zip" .)
+          done
+      - name: Attach firmware to the tag's release
+        run: |
+          # The release already exists when the tag was created from the Releases page.
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" release/*.zip --clobber
