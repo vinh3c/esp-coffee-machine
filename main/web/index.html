@@ -63,14 +63,15 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </div>
 <section>
 <h2>Tải CPU</h2>
+<p id="device-target" class="muted" hidden></p>
 <div class="row">
 <span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
-<span class="core1"><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
+<span id="core1-legend" class="core1" hidden><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
 </div>
 <div class="chart">
 <div class="chart-grid">
 <div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="cpu-chart" width="640" height="144" role="img" aria-label="Tải CPU Core 0 và Core 1 trong 60 giây gần nhất"></canvas>
+<canvas id="cpu-chart" width="640" height="144" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
 </div>
 <div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
 </div>
@@ -125,7 +126,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <button id="check">Kiểm tra bản mới</button>
 <details style="margin-top:14px">
 <summary>Cập nhật từ file .bin</summary>
-<label for="file">File firmware (esp32-s3.bin)</label>
+<label id="file-label" for="file">File firmware (.bin)</label>
 <input id="file" type="file" accept=".bin">
 <button id="upload">Tải lên và cài</button>
 </details>
@@ -189,7 +190,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <script>
 const $ = id => document.getElementById(id);
 const ERRORS = {
-  release_not_found: 'Không tìm thấy bản phát hành. Repo có thể đang private, hoặc Release chưa có file esp32-s3.bin.',
+  release_not_found: 'Không tìm thấy file firmware của bo này trong bản phát hành.',
   download_failed: 'Không tải được từ GitHub. Kiểm tra Internet rồi thử lại.',
   release_changed: 'Bản phát hành vừa thay đổi. Hãy kiểm tra lại.',
   invalid_image: 'File không phải firmware hợp lệ của máy này.',
@@ -308,11 +309,15 @@ function recordTelemetry(telemetry) {
   const heap = Number.isFinite(used) && Number.isFinite(total) && total > 0
     ? validPercent(100 * used / total) : null;
   const core0 = validPercent(telemetry?.core0_load_percent);
-  const core1 = validPercent(telemetry?.core1_load_percent);
+  const layout = telemetry ?? status?.telemetry;
+  const twoCores = layout?.cpu_count === 2
+    || (layout?.cpu_count === undefined && Object.hasOwn(layout ?? {}, 'core1_load_percent'));
+  const core1 = twoCores ? validPercent(telemetry?.core1_load_percent) : null;
   $('heap-usage').textContent = heap === null ? '—'
     : `${kib(used)} / ${kib(total)} KiB · ${percent(heap)}`;
   $('core0-load').textContent = percent(core0);
   $('core1-load').textContent = percent(core1);
+  show('core1-legend', twoCores);
   const flashSize = (bytes, divisor, unit) => Number.isFinite(bytes)
     ? `${telemetryNumber.format(bytes / divisor)} ${unit}` : '—';
   $('flash-chip').textContent = flashSize(telemetry?.flash?.chip_bytes, 1024 * 1024, 'MiB');
@@ -324,8 +329,10 @@ function recordTelemetry(telemetry) {
     telemetryHistory.shift();
   }
   const core0Color = getComputedStyle($('core0-load')).color;
-  const core1Color = getComputedStyle($('core1-load')).color;
-  drawTelemetry($('cpu-chart'), time, [['core0', core0Color, []], ['core1', core1Color, [9, 6]]]);
+  const cpuSeries = [['core0', core0Color, []]];
+  if (twoCores) cpuSeries.push(['core1', getComputedStyle($('core1-load')).color, [9, 6]]);
+  $('cpu-chart').setAttribute('aria-label', `Tải CPU Core 0${twoCores ? ' và Core 1' : ''} trong 60 giây gần nhất`);
+  drawTelemetry($('cpu-chart'), time, cpuSeries);
   drawTelemetry($('heap-chart'), time, [['heap', core0Color, []]]);
 }
 
@@ -338,6 +345,10 @@ function render() {
     }
   }
   const onTarget = wifi.state === 'connected';
+  const target = status.target;
+  show('device-target', Boolean(target));
+  $('device-target').textContent = target?.toUpperCase() ?? '';
+  $('file-label').textContent = target ? `File firmware (${target}.bin)` : 'File firmware (.bin)';
   $('version').textContent = status.version;
   $('latest').textContent = update.latest || 'Chưa kiểm tra';
   show('rolled', update.rolled_back);

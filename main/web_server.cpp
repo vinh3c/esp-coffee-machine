@@ -220,13 +220,16 @@ void add_telemetry(cJSON *root)
         cJSON_AddNumberToObject(storage, "slot_remaining_bytes", flash.slot_bytes - flash.image_bytes);
     }
 
-    double load[] = {-1, -1};
+    double load[configNUMBER_OF_CORES];
+    for (double &core_load : load) {
+        core_load = -1;
+    }
 #if configGENERATE_RUN_TIME_STATS && CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER \
     && CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64 && !CONFIG_FREERTOS_SMP
     // Only the HTTP server task calls this. Share a sampling window across clients.
     static int64_t sampled_at;
     static configRUN_TIME_COUNTER_TYPE previous_idle[configNUMBER_OF_CORES];
-    static double last_load[] = {-1, -1};
+    static double last_load[configNUMBER_OF_CORES];
     const int64_t now = esp_timer_get_time();
     const int64_t elapsed = now - sampled_at;
     if (!sampled_at || elapsed >= 1000000) {
@@ -249,7 +252,8 @@ void add_telemetry(cJSON *root)
     }
 #endif
     const char *keys[] = {"core0_load_percent", "core1_load_percent"};
-    for (size_t core = 0; core < 2; ++core) {
+    cJSON_AddNumberToObject(telemetry, "cpu_count", configNUMBER_OF_CORES);
+    for (size_t core = 0; core < configNUMBER_OF_CORES; ++core) {
         if (load[core] < 0) {
             cJSON_AddNullToObject(telemetry, keys[core]);
         } else {
@@ -268,6 +272,7 @@ esp_err_t get_status(httpd_req_t *request)
     Json json(cJSON_CreateObject());
     cJSON *root = json.get();
     cJSON_AddStringToObject(root, "version", esp_app_get_description()->version);
+    cJSON_AddStringToObject(root, "target", esp_app_get_description()->project_name);
     cJSON_AddStringToObject(root, "hostname", CONFIG_DEVICE_HOSTNAME);
     cJSON_AddBoolToObject(root, "setup", setup);
     if (setup) {
