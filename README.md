@@ -10,12 +10,14 @@ PSRAM chưa bật.
 2. Khi chưa có Wi-Fi, máy phát mạng `CoffeeMachine-XXXX`. Mật khẩu được tạo ngẫu nhiên
    cho từng bo và in trong log USB, trên dòng `QR text: WIFI:...`.
 3. Vào mạng đó. Nếu trang cài đặt không tự mở, vào `http://10.73.42.1/`. Chọn Wi-Fi
-   2.4 GHz và nhập mật khẩu. Mạng chỉ được lưu sau khi kết nối thành công.
-4. Lưu địa chỉ IP và **mật khẩu thiết bị** hiện trên trang, rồi mở `http://coffee.local/`
+   2.4 GHz và nhập mật khẩu. Mạng chỉ được lưu sau khi kết nối thành công. Tại đây có thể
+   đặt **mật khẩu trang web**, hoặc để trống nếu không cần.
+4. Lưu địa chỉ IP và mật khẩu trang web hiện trên trang, rồi mở `http://coffee.local/`
    từ Wi-Fi nhà. Nếu điện thoại không hỗ trợ mDNS, dùng IP.
 
-Mật khẩu thiết bị cũng là mật khẩu của mạng cài đặt. Cần nó để cập nhật hoặc đổi Wi-Fi từ
-mạng nhà. Trang dùng HTTP không mã hóa, nên chỉ dùng trong mạng tin cậy và không mở cổng ra Internet.
+Mật khẩu trang web dùng để cập nhật hoặc đổi cài đặt từ mạng nhà, và đổi được trên trang home.
+Ban đầu nó giống mật khẩu gốc của mạng cài đặt. Đổi nó không làm đổi mật khẩu mạng cài đặt, nên
+mã QR vẫn dùng được. Nếu để trống, ai trong mạng nhà cũng nạp được firmware. Trang dùng HTTP không mã hóa, nên chỉ dùng trong mạng tin cậy và không mở cổng ra Internet.
 
 Tạo ảnh QR để dán lên máy (thay nội dung bằng dòng `WIFI:...` trong log):
 
@@ -27,7 +29,7 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
 | --- | --- |
 | Mất Wi-Fi | Tự kết nối lại. Sau 5 phút, mở thêm mạng cài đặt và vẫn thử lại mạng cũ |
 | Có Wi-Fi trở lại | Tắt mạng cài đặt sau 3 phút |
-| Giữ nút **BOOT** 5 giây khi đang chạy | Xóa Wi-Fi đã lưu và mở mạng cài đặt. Mật khẩu thiết bị giữ nguyên |
+| Giữ nút **BOOT** 5 giây khi đang chạy | Xóa Wi-Fi đã lưu, đưa mật khẩu trang web về mật khẩu gốc và mở mạng cài đặt |
 
 Đừng giữ BOOT khi cấp điện hoặc reset, vì chip sẽ vào chế độ nạp. Nút RESET chỉ khởi động lại chip.
 
@@ -38,7 +40,7 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
   private không dùng được cách này. Đổi địa chỉ bằng `CONFIG_DEVICE_FIRMWARE_URL`. Không đặt token vào firmware.
 - **Từ file:** mở mục **Cập nhật từ file .bin** trên trang home.
 - **Từ máy phát triển:** `uv run fw ota` build rồi nạp tới `coffee.local`. Dùng
-  `--host 192.168.1.50` nếu cần IP. Có thể đặt mật khẩu trong biến `FW_DEVICE_PASSWORD`.
+  `--host 192.168.1.50` nếu cần IP. Có thể đặt mật khẩu trang web trong biến `FW_DEVICE_PASSWORD`.
 
 Version lấy từ tag khi CI build, ví dụ `v1.2`. Bản build tại máy là `0.0.0-dev`, nên luôn thấy release là bản mới hơn.
 Bản mới được giữ lại khi vào được Wi-Fi hoặc có người mở được trang. Nếu lỗi, khởi động lại trước lúc đó,

@@ -21,13 +21,15 @@ def request(host, method, path, body=None, headers=None, timeout=10):
 def update(host, binary, password=None, restart_timeout=90):
     if not binary.is_file():
         raise RuntimeError(f"No firmware at {binary}. Build first.")
-    before = request(host, "GET", "/api/status")[1]["version"]
-    print(f"{host} runs {before}.", flush=True)
-    password = password or os.environ.get("FW_DEVICE_PASSWORD") or getpass.getpass("Device password: ")
+    before = request(host, "GET", "/api/status")[1]
+    print(f"{host} runs {before['version']}.", flush=True)
+    password = password or os.environ.get("FW_DEVICE_PASSWORD", "")
+    if not password and before.get("password_required", True):
+        password = getpass.getpass("Web password: ")
     # Checked first: the device drops the connection on a rejected upload.
     status, _ = request(host, "GET", "/api/networks", headers={HEADER: password}, timeout=20)
     if status == 401:
-        raise RuntimeError("Wrong device password.")
+        raise RuntimeError("Wrong web password.")
     image = binary.read_bytes()
     print(f"Uploading {len(image)} bytes...", flush=True)
     status, reply = request(host, "POST", "/api/firmware", image,

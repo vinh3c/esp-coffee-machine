@@ -70,6 +70,21 @@ bool from_setup_network(httpd_req_t *request)
     return ip != 0 && wifi_manager::is_setup_client(ip);
 }
 
+// Without a password, a hostile web site could point its own domain at this
+// device and act as the same origin. It cannot do that with these hosts.
+bool local_host(httpd_req_t *request)
+{
+    char host[80];
+    if (httpd_req_get_hdr_value_str(request, "Host", host, sizeof(host)) != ESP_OK) {
+        return false;
+    }
+    std::string name = host;
+    name = name.substr(0, name.find(':'));
+    in_addr address;
+    return inet_aton(name.c_str(), &address) != 0
+        || (name.size() > 6 && name.compare(name.size() - 6, 6, ".local") == 0);
+}
+
 // The custom header must be present even for setup clients: other web sites
 // cannot send it without a CORS preflight, which this server never grants.
 bool authorized(httpd_req_t *request)
@@ -81,7 +96,10 @@ bool authorized(httpd_req_t *request)
     if (from_setup_network(request)) {
         return true;
     }
-    const std::string &expected = wifi_manager::device_password();
+    const std::string expected = wifi_manager::web_password();
+    if (expected.empty()) {
+        return local_host(request);
+    }
     const size_t length = std::strlen(given);
     unsigned difference = length ^ expected.size();
     for (size_t i = 0; i < length; ++i) {
@@ -162,8 +180,9 @@ esp_err_t get_status(httpd_req_t *request)
     cJSON_AddStringToObject(root, "hostname", CONFIG_DEVICE_HOSTNAME);
     cJSON_AddBoolToObject(root, "setup", setup);
     if (setup) {
-        cJSON_AddStringToObject(root, "password", wifi_manager::device_password().c_str());
+        cJSON_AddStringToObject(root, "password", wifi_manager::web_password().c_str());
     }
+    cJSON_AddBoolToObject(root, "password_required", !wifi_manager::web_password().empty());
     cJSON *w = cJSON_AddObjectToObject(root, "wifi");
     cJSON_AddStringToObject(w, "state", name(wifi.state));
     cJSON_AddStringToObject(w, "ssid", wifi.ssid.c_str());
@@ -208,6 +227,21 @@ esp_err_t post_wifi(httpd_req_t *request)
         return reply(request, "400 Bad Request", "invalid");
     }
     return reply(request, "202 Accepted");
+}
+
+esp_err_t post_password(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    const Json json = read_json(request);
+    const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json.get(), "password"));
+    // A missing field must not be mistaken for "no password".
+    if (!value || !wifi_manager::is_valid_web_password(value)) {
+        return reply(request, "400 Bad Request", "invalid_password");
+    }
+    return wifi_manager::set_web_password(value) ? reply(request, "200 OK")
+                                                 : reply(request, "500 Internal Server Error", "flash_failed");
 }
 
 esp_err_t post_check(httpd_req_t *request)
@@ -283,6 +317,7 @@ void start()
         {"/api/status", HTTP_GET, get_status, nullptr},
         {"/api/networks", HTTP_GET, get_networks, nullptr},
         {"/api/wifi", HTTP_POST, post_wifi, nullptr},
+        {"/api/password", HTTP_POST, post_password, nullptr},
         {"/api/update/check", HTTP_POST, post_check, nullptr},
         {"/api/update/install", HTTP_POST, post_install, nullptr},
         {"/api/firmware", HTTP_POST, post_firmware, nullptr},

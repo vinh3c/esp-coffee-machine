@@ -25,8 +25,13 @@ struct Network {
 void start();
 Status status();
 
-// The generated password for both the setup access point and device changes.
-const std::string &device_password();
+// Protects device changes from the home network. Starts as the generated
+// password of the setup access point; empty means that none is required.
+std::string web_password();
+
+// Accepts an empty password, or 8 to 32 printable ASCII characters.
+bool is_valid_web_password(const std::string &password);
+bool set_web_password(const std::string &password);
 
 // True for a client of the setup access point, which already proved it knows
 // the password. `ip` is in network byte order.
@@ -36,7 +41,8 @@ const char *setup_address();
 // Tries the network and saves it only after an address is obtained.
 bool submit(const std::string &ssid, const std::string &password);
 
-// Erases the saved network and opens the setup access point.
+// Erases the saved network, restores the generated web password and opens the
+// setup access point.
 void forget();
 
 // Returns false while the radio is busy connecting.

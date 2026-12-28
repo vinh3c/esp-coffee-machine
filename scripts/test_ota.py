@@ -20,9 +20,10 @@ class Device(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/status":
-            self.reply(200, {"version": "v1.2", "update": {"state": "idle"}})
+            self.reply(200, {"version": "v1.2", "update": {"state": "idle"},
+                             "password_required": self.server.password_required})
         else:
-            allowed = self.headers.get(ota.HEADER) == "secret"
+            allowed = self.headers.get(ota.HEADER) == "secret" or not self.server.password_required
             self.reply(200 if allowed else 401, [] if allowed else {"error": "password"})
 
     def do_POST(self):
@@ -37,6 +38,7 @@ class UpdateTests(unittest.TestCase):
     def setUp(self):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Device)
         self.server.uploads = []
+        self.server.password_required = True
         self.server.result = (202, {})
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -56,9 +58,17 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.server.uploads, [self.binary.read_bytes()])
 
     def test_wrong_password_stops_before_uploading(self):
-        with self.assertRaisesRegex(RuntimeError, "Wrong device password"):
+        with self.assertRaisesRegex(RuntimeError, "Wrong web password"):
             ota.update(self.host, self.binary, "guess")
         self.assertEqual(self.server.uploads, [])
+
+    def test_open_device_does_not_prompt(self):
+        self.server.password_required = False
+        with patch.dict("os.environ"), patch("ota.getpass.getpass") as prompt:
+            ota.os.environ.pop("FW_DEVICE_PASSWORD", None)
+            ota.update(self.host, self.binary)
+        prompt.assert_not_called()
+        self.assertEqual(len(self.server.uploads), 1)
 
     def test_rejected_image_is_an_error(self):
         self.server.result = (400, {"error": "invalid_image"})
