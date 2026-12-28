@@ -1,0 +1,5 @@
+{
+  "esp32-s3": {
+    "idf_target": "esp32s3"
+  }
+}
