@@ -1,4 +1,5 @@
 #include "web_server.h"
+#include "function_tests.h"
 
 #include "updater.h"
 #include "wifi_manager.h"
@@ -194,7 +195,32 @@ esp_err_t get_status(httpd_req_t *request)
     cJSON_AddStringToObject(u, "latest", update.latest.c_str());
     cJSON_AddStringToObject(u, "error", update.error.c_str());
     cJSON_AddStringToObject(u, "rolled_back", update.rolled_back.c_str());
+    cJSON *tests = cJSON_AddObjectToObject(root, "tests");
+    cJSON_AddBoolToObject(tests, "valve_active", function_tests::valve_active());
     return send_json(request, root);
+}
+
+esp_err_t post_valve_test(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    const Json json = read_json(request);
+    const std::string action = json ? text_field(json, "action") : "";
+    // Stop remains available during updates and is safe to repeat.
+    if (action == "stop") {
+        function_tests::stop_valve();
+        return reply(request, "200 OK");
+    }
+    if (action != "start") {
+        return reply(request, "400 Bad Request", "invalid");
+    }
+    const updater::State state = updater::status().state;
+    if (state == updater::State::checking || state == updater::State::installing
+        || state == updater::State::restarting || !function_tests::start_valve()) {
+        return reply(request, "409 Conflict", "busy");
+    }
+    return reply(request, "202 Accepted");
 }
 
 esp_err_t get_networks(httpd_req_t *request)
@@ -249,7 +275,8 @@ esp_err_t post_check(httpd_req_t *request)
     if (!httpd_req_get_hdr_value_len(request, "Content-Type")) {
         return reply(request, "400 Bad Request", "invalid");
     }
-    return updater::check() ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
+    return !function_tests::valve_active() && updater::check()
+        ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
 }
 
 esp_err_t post_install(httpd_req_t *request)
@@ -262,7 +289,8 @@ esp_err_t post_install(httpd_req_t *request)
     if (version.empty()) {
         return reply(request, "400 Bad Request", "invalid");
     }
-    return updater::install(version) ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
+    return !function_tests::valve_active() && updater::install(version)
+        ? reply(request, "202 Accepted") : reply(request, "409 Conflict", "busy");
 }
 
 int read_upload(void *context, char *buffer, size_t capacity)
@@ -281,6 +309,9 @@ esp_err_t post_firmware(httpd_req_t *request)
 {
     if (!authorized(request)) {
         return deny(request);
+    }
+    if (function_tests::valve_active()) {
+        return reply(request, "409 Conflict", "busy");
     }
     if (!updater::install_from(read_upload, request, request->content_len)) {
         const std::string error = updater::status().error;
@@ -321,6 +352,7 @@ void start()
         {"/api/update/check", HTTP_POST, post_check, nullptr},
         {"/api/update/install", HTTP_POST, post_install, nullptr},
         {"/api/firmware", HTTP_POST, post_firmware, nullptr},
+        {"/api/tests/valve", HTTP_POST, post_valve_test, nullptr},
     };
     for (const httpd_uri_t &route : routes) {
         ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));

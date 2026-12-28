@@ -20,13 +20,44 @@ button{margin-top:12px;cursor:pointer}button.main{background:var(--accent);color
 button:disabled{opacity:.5;cursor:default}progress{width:100%;accent-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 summary{cursor:pointer;font-weight:600}code{user-select:all}
+nav{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+nav a{flex:1;text-align:center;padding:12px 4px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-size:.9rem}
+nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-weight:700}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics section{min-width:0}
+.reading{font-size:1.8rem;font-weight:700;margin:12px 0}.unit{font-size:1rem;color:var(--muted)}
 </style>
 </head>
 <body>
 <main>
 <h1>Máy cà phê</h1>
+<nav aria-label="Điều hướng chính">
+<a href="#dashboard" aria-current="page">Dashboard</a>
+<a href="#settings">Settings</a>
+<a href="#tests">Function Tests</a>
+</nav>
 <p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại…</p>
 
+<div id="page-dashboard" aria-label="Dashboard">
+<div class="metrics">
+<section>
+<h2>Nhiệt độ</h2>
+<p class="reading">— <span class="unit">°C</span></p>
+<p class="muted">Chưa tích hợp cảm biến</p>
+</section>
+<section>
+<h2>Áp suất</h2>
+<p class="reading">— <span class="unit">bar</span></p>
+<p class="muted">Chưa tích hợp cảm biến</p>
+</section>
+</div>
+<section>
+<h2>Shot đang pha</h2>
+<p>Chưa có dữ liệu shot</p>
+<p class="muted">Thời gian và tiến trình pha sẽ hiển thị tại đây khi tích hợp điều khiển pha.</p>
+</section>
+</div>
+
+<div id="page-settings" aria-label="Settings" hidden>
 <section id="connected" hidden>
 <h2>Đã vào Wi-Fi</h2>
 <p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
@@ -87,6 +118,23 @@ summary{cursor:pointer;font-weight:600}code{user-select:all}
 </form>
 </details>
 </section>
+</div>
+
+<div id="page-tests" aria-label="Function Tests" hidden>
+<section>
+<h2>Kiểm tra van xả áp</h2>
+<p>Thử riêng van khi đấu dây và setup. Mỗi lần thử cấp lệnh ON trong 2 giây rồi tự trở về OFF.</p>
+<div class="row"><span>Lệnh điều khiển</span><b id="valve-state" role="status">Chưa đọc được</b></div>
+<p class="muted">GPIO4 · SSR kích mức thấp. Trạng thái bên trên là lệnh điện, chưa có phản hồi vị trí van. Chỉ thử khi máy không pha và tải đã sẵn sàng.</p>
+<button id="valve-start" class="main" disabled>Thử van 2 giây</button>
+<button id="valve-stop" disabled>Dừng / OFF</button>
+<p id="test-result" role="status" hidden></p>
+</section>
+<section>
+<h2>Các module khác</h2>
+<p class="muted">Chưa cấu hình bơm, gia nhiệt và cảm biến. Nút kiểm tra sẽ được bổ sung khi tích hợp từng module.</p>
+</section>
+</div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -110,6 +158,19 @@ const ERRORS = {
 const explain = code => ERRORS[code] || 'Có lỗi xảy ra. Thử lại sau.';
 const show = (id, on) => { $(id).hidden = !on; };
 let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, passwordFilled = false, note = '';
+let testPending = false, initialPage = true, deviceOnline = false;
+const pages = ['dashboard', 'settings', 'tests'];
+function navigate() {
+  const page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
+  for (const name of pages) {
+    show(`page-${name}`, name === page);
+    const link = document.querySelector(`nav a[href="#${name}"]`);
+    if (name === page) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', navigate);
+navigate();
 
 const stored = () => { try { return localStorage.getItem('password') || ''; } catch { return ''; } };
 const store = value => { try { localStorage.setItem('password', value); } catch {} };
@@ -125,9 +186,10 @@ function askPassword(message) {
 function ready() {
   return status?.setup || status?.password_required === false || password || askPassword('Nhập mật khẩu trang web');
 }
-async function call(path, body) {
+async function call(path, body, timeout) {
   for (;;) {
     const options = { headers: { 'X-Device-Password': password } };
+    if (timeout) options.signal = AbortSignal.timeout?.(timeout);
     if (body) {
       options.method = 'POST';
       options.headers['Content-Type'] = 'application/json';
@@ -147,6 +209,12 @@ async function call(path, body) {
 
 function render() {
   const { wifi, update } = status;
+  if (initialPage) {
+    initialPage = false;
+    if (!pages.includes(location.hash.slice(1)) && (status.setup || wifi.state === 'unconfigured')) {
+      location.hash = 'settings';
+    }
+  }
   const onTarget = wifi.state === 'connected';
   $('version').textContent = status.version;
   $('latest').textContent = update.latest || 'Chưa kiểm tra';
@@ -154,6 +222,10 @@ function render() {
   $('rolled').textContent = `Bản ${update.rolled_back} không chạy ổn định nên máy đã quay về bản cũ.`;
 
   const busy = uploading || ['checking', 'installing', 'restarting'].includes(update.state);
+  const valveActive = status.tests?.valve_active === true;
+  $('valve-state').textContent = !deviceOnline ? 'Không đọc được · mất kết nối' : valveActive ? 'ON · đang thử' : 'OFF';
+  $('valve-start').disabled = !deviceOnline || busy || valveActive || testPending;
+  $('valve-stop').disabled = testPending;
   const messages = {
     checking: 'Đang kiểm tra…',
     current: 'Bạn đang dùng bản mới nhất.',
@@ -170,8 +242,9 @@ function render() {
   }
   show('install', update.state === 'available' && !uploading);
   $('install').textContent = `Cập nhật lên ${update.latest}`;
-  $('check').disabled = busy || !onTarget;
-  $('upload').disabled = busy;
+  $('check').disabled = busy || valveActive || testPending || !onTarget;
+  $('upload').disabled = busy || valveActive || testPending;
+  $('install').disabled = busy || valveActive || testPending;
 
   $('w-text').textContent = { connected: wifi.ssid, connecting: `đang kết nối ${wifi.ssid}…`,
     disconnected: `mất kết nối ${wifi.ssid}`, unconfigured: 'chưa cài đặt' }[wifi.state];
@@ -203,7 +276,9 @@ async function refresh() {
   if (!uploading) {
     try {
       const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
+      if (!response.ok) throw new Error('status');
       status = await response.json();
+      deviceOnline = true;
       show('offline', false);
       if (status.update.state === 'restarting') {
         restartFrom = status.version;
@@ -214,12 +289,16 @@ async function refresh() {
         restartFrom = null;
       }
       render();
-      if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle') {
+      if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle'
+          && !status.tests?.valve_active && !testPending && location.hash !== '#tests') {
         checked = true;
         await fetch('/api/update/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       }
     } catch {
+      deviceOnline = false;
       show('offline', restartFrom === null);
+      $('valve-state').textContent = 'Không đọc được · mất kết nối';
+      $('valve-start').disabled = true;
     }
   }
   setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
@@ -246,6 +325,31 @@ async function scan() {
   $('scan').textContent = 'Tìm mạng';
 }
 $('scan').onclick = scan;
+async function testValve(action) {
+  testPending = true;
+  render();
+  show('test-result', false);
+  try {
+    await call('/api/tests/valve', { action }, 5000);
+    status.tests = { valve_active: action === 'start' };
+    $('test-result').className = '';
+    $('test-result').textContent = action === 'start'
+      ? 'Đã gửi lệnh ON. Máy tự tắt sau 2 giây, kể cả khi đóng trang hoặc mất Wi-Fi.'
+      : 'Đã gửi lệnh OFF.';
+    show('test-result', true);
+  } catch (error) {
+    if (!ERRORS[error.message]) {
+      deviceOnline = false;
+      show('offline', true);
+    }
+    problem('test-result', error);
+  } finally {
+    testPending = false;
+    render();
+  }
+}
+$('valve-start').onclick = () => testValve('start');
+$('valve-stop').onclick = () => testValve('stop');
 $('pick').onchange = () => { if ($('pick').value) { $('ssid').value = $('pick').value; $('wpass').focus(); } };
 $('w-form').onsubmit = async event => {
   event.preventDefault();
