@@ -52,7 +52,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </div>
 <section>
 <h2>Gia nhiệt nồi hơi</h2>
-<p>Chưa thể bật. Máy chưa có cảm biến nhiệt và bộ điều khiển gia nhiệt.</p>
+<p>Chưa có điều khiển nhiệt độ tự động. Phép thử tín hiệu SSR nằm trong Function Tests.</p>
 </section>
 <section>
 <h2>Shot đang pha</h2>
@@ -132,12 +132,15 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <p class="muted">GPIO4 · SSR kích mức thấp. Trạng thái bên trên là lệnh điện, chưa có phản hồi vị trí van. Chỉ thử khi máy không pha và tải đã sẵn sàng.</p>
 <button id="valve-start" class="main" disabled>Thử van 2 giây</button>
 <button id="valve-stop" disabled>Dừng / OFF</button>
-<p id="test-result" role="status" hidden></p>
 </section>
 <section>
-<h2>Các module khác</h2>
-<p class="muted">Chưa cấu hình bơm, gia nhiệt và cảm biến. Nút kiểm tra sẽ được bổ sung khi tích hợp từng module.</p>
+<h2>Kiểm tra SSR gia nhiệt</h2>
+<p>Chỉ thử tín hiệu GPIO5 khi tải điện trở gia nhiệt đã ngắt. Lệnh ON tự hết sau 2 giây.</p>
+<div class="row"><span>Lệnh điều khiển</span><b id="heater-state" role="status">Chưa đọc được</b></div>
+<button id="heater-start" class="main" disabled>Thử SSR 2 giây</button>
+<button id="heater-stop" disabled>Dừng / OFF</button>
 </section>
+<p id="test-result" role="status" hidden></p>
 </div>
 </main>
 <script>
@@ -226,10 +229,14 @@ function render() {
   $('rolled').textContent = `Bản ${update.rolled_back} không chạy ổn định nên máy đã quay về bản cũ.`;
 
   const busy = uploading || ['checking', 'installing', 'restarting'].includes(update.state);
-  const valveActive = status.tests?.valve_active === true;
-  $('valve-state').textContent = !deviceOnline ? 'Không đọc được · mất kết nối' : valveActive ? 'ON · đang thử' : 'OFF';
-  $('valve-start').disabled = !deviceOnline || busy || valveActive || testPending;
-  $('valve-stop').disabled = testPending;
+  const outputActive = status.tests?.valve_active || status.tests?.heater_active;
+  for (const output of ['valve', 'heater']) {
+    $(`${output}-state`).textContent = !deviceOnline ? 'Không đọc được · mất kết nối'
+      : status.tests?.[`${output}_active`] ? 'ON · đang thử' : 'OFF';
+    $(`${output}-start`).disabled = !deviceOnline || busy || outputActive || testPending
+      || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
+    $(`${output}-stop`).disabled = testPending || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
+  }
   const messages = {
     checking: 'Đang kiểm tra…',
     current: 'Bạn đang dùng bản mới nhất.',
@@ -246,9 +253,9 @@ function render() {
   }
   show('install', update.state === 'available' && !uploading);
   $('install').textContent = `Cập nhật lên ${update.latest}`;
-  $('check').disabled = busy || valveActive || testPending || !onTarget;
-  $('upload').disabled = busy || valveActive || testPending;
-  $('install').disabled = busy || valveActive || testPending;
+  $('check').disabled = busy || outputActive || testPending || !onTarget;
+  $('upload').disabled = busy || outputActive || testPending;
+  $('install').disabled = busy || outputActive || testPending;
 
   $('w-text').textContent = { connected: wifi.ssid, connecting: `đang kết nối ${wifi.ssid}…`,
     disconnected: `mất kết nối ${wifi.ssid}`, unconfigured: 'chưa cài đặt' }[wifi.state];
@@ -294,7 +301,7 @@ async function refresh() {
       }
       render();
       if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle'
-          && !status.tests?.valve_active && !testPending && location.hash !== '#tests') {
+          && !status.tests?.valve_active && !status.tests?.heater_active && !testPending && location.hash !== '#tests') {
         checked = true;
         await fetch('/api/update/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       }
@@ -303,6 +310,8 @@ async function refresh() {
       show('offline', restartFrom === null);
       $('valve-state').textContent = 'Không đọc được · mất kết nối';
       $('valve-start').disabled = true;
+      $('heater-state').textContent = 'Không đọc được · mất kết nối';
+      $('heater-start').disabled = true;
     }
   }
   setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
@@ -329,13 +338,13 @@ async function scan() {
   $('scan').textContent = 'Tìm mạng';
 }
 $('scan').onclick = scan;
-async function testValve(action) {
+async function testOutput(output, action) {
   testPending = true;
   render();
   show('test-result', false);
   try {
-    await call('/api/tests/valve', { action }, 5000);
-    status.tests = { valve_active: action === 'start' };
+    await call(`/api/tests/${output}`, { action }, 5000);
+    status.tests[`${output}_active`] = action === 'start';
     $('test-result').className = '';
     $('test-result').textContent = action === 'start'
       ? 'Đã gửi lệnh ON. Máy tự tắt sau 2 giây, kể cả khi đóng trang hoặc mất Wi-Fi.'
@@ -352,8 +361,10 @@ async function testValve(action) {
     render();
   }
 }
-$('valve-start').onclick = () => testValve('start');
-$('valve-stop').onclick = () => testValve('stop');
+for (const output of ['valve', 'heater']) {
+  $(`${output}-start`).onclick = () => testOutput(output, 'start');
+  $(`${output}-stop`).onclick = () => testOutput(output, 'stop');
+}
 $('pick').onchange = () => { if ($('pick').value) { $('ssid').value = $('pick').value; $('wpass').focus(); } };
 $('w-form').onsubmit = async event => {
   event.preventDefault();

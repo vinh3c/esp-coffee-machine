@@ -18,7 +18,7 @@ BASE_STATUS = {
     "password_required": True,
     "wifi": {"state": "connected", "ssid": "Bench Wi-Fi", "ip": "192.168.1.50", "error": ""},
     "update": {"state": "current", "latest": "", "progress": 0, "error": "", "rolled_back": ""},
-    "tests": {"valve_active": False},
+    "tests": {"valve_active": False, "heater_active": False},
 }
 
 
@@ -31,10 +31,9 @@ def check(browser, viewport):
     state = copy.deepcopy(BASE_STATUS)
     requests = []
     offline = False
-    expires = 0
+    expires = {"valve": 0, "heater": 0}
 
     def serve(route):
-        nonlocal expires
         request = route.request
         path = request.url.split("coffee.local", 1)[1]
         if path == "/":
@@ -44,15 +43,17 @@ def check(browser, viewport):
             route.abort()
             return
         if path == "/api/status":
-            state["tests"]["valve_active"] = time.monotonic() < expires
+            for output, deadline in expires.items():
+                state["tests"][f"{output}_active"] = time.monotonic() < deadline
             body = state
         elif path == "/api/networks":
             body = []
-        elif path == "/api/tests/valve":
+        elif path in ("/api/tests/valve", "/api/tests/heater"):
             assert request.headers.get("x-device-password") == "bench-password"
             action = request.post_data_json["action"]
-            requests.append(action)
-            expires = time.monotonic() + 2 if action == "start" else 0
+            output = path.rsplit("/", 1)[-1]
+            requests.append((output, action))
+            expires[output] = time.monotonic() + 2 if action == "start" else 0
             body = {}
         else:
             raise AssertionError(f"Unexpected request: {path}")
@@ -76,13 +77,22 @@ def check(browser, viewport):
     assert page.locator("#upload").is_disabled()
     page.locator("#valve-stop").click()
     page.wait_for_function("document.querySelector('#valve-state').textContent === 'OFF'")
-    assert requests == ["start", "stop"]
+    assert requests == [("valve", "start"), ("valve", "stop")]
     page.locator("#valve-start").click()
     page.wait_for_function("!document.querySelector('#valve-start').disabled", timeout=7000)
     assert page.locator("#valve-state").inner_text() == "OFF"
+    page.locator("#heater-start").click()
+    page.wait_for_function("document.querySelector('#heater-state').textContent.startsWith('ON')")
+    assert page.locator("#valve-start").is_disabled()
+    assert page.locator("#upload").is_disabled()
+    page.locator("#heater-stop").click()
+    page.wait_for_function("document.querySelector('#heater-state').textContent === 'OFF'")
+    assert requests[-2:] == [("heater", "start"), ("heater", "stop")]
     state["update"]["state"] = "installing"
     page.wait_for_function("document.querySelector('#valve-start').disabled", timeout=5000)
     assert page.locator("#valve-stop").is_enabled()
+    assert page.locator("#heater-start").is_disabled()
+    assert page.locator("#heater-stop").is_enabled()
     state["update"]["state"] = "current"
     page.wait_for_function("!document.querySelector('#valve-start').disabled", timeout=5000)
     offline = True
