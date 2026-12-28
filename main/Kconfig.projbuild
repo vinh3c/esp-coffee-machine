@@ -1,0 +1,13 @@
+menu "Device firmware"
+
+config DEVICE_HOSTNAME
+    string "mDNS hostname (without .local)"
+    default "coffee"
+
+config DEVICE_FIRMWARE_URL
+    string "URL of the latest released application image"
+    default "https://github.com/vinh3c/esp-coffee-machine/releases/latest/download/esp32-s3.bin"
+    help
+        Must be downloadable without credentials. Do not put a token here.
+
+endmenu

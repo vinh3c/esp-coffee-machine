@@ -10,8 +10,10 @@ import subprocess
 import sys
 
 if __package__:
+    from . import ota
     from .flash_manifest import flash_arguments
 else:
+    import ota
     from flash_manifest import flash_arguments
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -134,10 +136,11 @@ def flash(build_dir, port, baud, target=DEFAULT_TARGET):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["targets", "test", "bootstrap", "build", "menuconfig", "clean", "ports", "flash", "deploy", "monitor", "dev", "erase-flash"])
+    parser.add_argument("command", choices=["targets", "test", "bootstrap", "build", "menuconfig", "clean", "ports", "flash", "deploy", "monitor", "dev", "ota", "erase-flash"])
     parser.add_argument("--target", choices=TARGETS, default=DEFAULT_TARGET)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--port", help="COM3, /dev/cu.usbmodem*, or /dev/ttyACM0")
+    parser.add_argument("--host", default="coffee.local", help="device name or IP address for ota")
     parser.add_argument("--baud", type=int, default=460800, help="flash baud rate (monitor uses 115200)")
     args = parser.parse_args()
     if sys.version_info[:2] != (3, 11):
@@ -156,10 +159,12 @@ def main():
     elif args.command == "erase-flash":
         serial_command("esptool", ["--chip", TARGETS[args.target]["idf_target"], "--port", args.port, "erase_flash"])
     else:
-        if args.command in ("build", "deploy", "dev", "menuconfig", "clean"):
+        if args.command in ("build", "deploy", "dev", "ota", "menuconfig", "clean"):
             idf({"menuconfig": "menuconfig", "clean": "clean"}.get(args.command, "build"), build_dir, args.target)
         if args.command in ("flash", "deploy", "dev"):
             flash(build_dir, args.port, args.baud, args.target)
+        if args.command == "ota":
+            ota.update(args.host, build_dir / f"{args.target}.bin")
         if args.command in ("monitor", "dev"):
             serial_command("serial.tools.miniterm", [args.port, "115200"])
 

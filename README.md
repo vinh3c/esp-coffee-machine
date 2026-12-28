@@ -1,8 +1,49 @@
 # ESP32-S3 Super Mini
 
 Template C++ dùng ESP-IDF v5.4.1 và Python 3.11.13 trên Windows, macOS hoặc Linux.
-Mặc định dùng flash 4 MB, bảng phân vùng single app và console USB Serial/JTAG.
+Mặc định dùng flash 4 MB, hai vùng app cho OTA và console USB Serial/JTAG.
 PSRAM chưa bật.
+
+## Wi-Fi và trang web của máy
+
+1. Nạp firmware này **qua USB một lần**, vì bảng phân vùng đã đổi. Các lần sau dùng OTA.
+2. Khi chưa có Wi-Fi, máy phát mạng `CoffeeMachine-XXXX`. Mật khẩu được tạo ngẫu nhiên
+   cho từng bo và in trong log USB, trên dòng `QR text: WIFI:...`.
+3. Vào mạng đó. Nếu trang cài đặt không tự mở, vào `http://10.73.42.1/`. Chọn Wi-Fi
+   2.4 GHz và nhập mật khẩu. Mạng chỉ được lưu sau khi kết nối thành công.
+4. Lưu địa chỉ IP và **mật khẩu thiết bị** hiện trên trang, rồi mở `http://coffee.local/`
+   từ Wi-Fi nhà. Nếu điện thoại không hỗ trợ mDNS, dùng IP.
+
+Mật khẩu thiết bị cũng là mật khẩu của mạng cài đặt. Cần nó để cập nhật hoặc đổi Wi-Fi từ
+mạng nhà. Trang dùng HTTP không mã hóa, nên chỉ dùng trong mạng tin cậy và không mở cổng ra Internet.
+
+Tạo ảnh QR để dán lên máy (thay nội dung bằng dòng `WIFI:...` trong log):
+
+```sh
+uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkhau;;" -o build/wifi-qr.png --scale 8
+```
+
+| Tình huống | Máy làm gì |
+| --- | --- |
+| Mất Wi-Fi | Tự kết nối lại. Sau 5 phút, mở thêm mạng cài đặt và vẫn thử lại mạng cũ |
+| Có Wi-Fi trở lại | Tắt mạng cài đặt sau 3 phút |
+| Giữ nút **BOOT** 5 giây khi đang chạy | Xóa Wi-Fi đã lưu và mở mạng cài đặt. Mật khẩu thiết bị giữ nguyên |
+
+Đừng giữ BOOT khi cấp điện hoặc reset, vì chip sẽ vào chế độ nạp. Nút RESET chỉ khởi động lại chip.
+
+## Cập nhật qua Wi-Fi
+
+- **Từ GitHub Releases:** trang home so version đang chạy với `esp32-s3.bin` của release
+  mới nhất và chỉ cài khi bấm nút. File phải tải được **không cần đăng nhập**, nên repo
+  private không dùng được cách này. Đổi địa chỉ bằng `CONFIG_DEVICE_FIRMWARE_URL`. Không đặt token vào firmware.
+- **Từ file:** mở mục **Cập nhật từ file .bin** trên trang home.
+- **Từ máy phát triển:** `uv run fw ota` build rồi nạp tới `coffee.local`. Dùng
+  `--host 192.168.1.50` nếu cần IP. Có thể đặt mật khẩu trong biến `FW_DEVICE_PASSWORD`.
+
+Version lấy từ tag khi CI build, ví dụ `v1.2`. Bản build tại máy là `0.0.0-dev`, nên luôn thấy release là bản mới hơn.
+Bản mới được giữ lại khi vào được Wi-Fi hoặc có người mở được trang. Nếu lỗi, khởi động lại trước lúc đó,
+hoặc sau 3 phút vẫn không liên lạc được, máy quay về bản cũ. Van nhận lệnh OFF trước khi cài và khi khởi động lại.
+Đừng cập nhật khi đang pha.
 
 ## Pressure relief valve control
 
@@ -33,15 +74,15 @@ The controller is an **ESP32-S3 Super Mini** powered through USB. The module is 
 | Machine load circuit | A1 and B1 | Leave both terminals empty for the USB bench test |
 
 1. Disconnect power before changing wires. For the GPIO-only test leave DC+ and CH1 disconnected, then power the ESP32 from USB.
-2. Select DC volts. Put the black probe on GND and the red probe on GPIO4. On startup the bench application commands OFF for five seconds, then ON for five seconds, repeating automatically. Expect about 3.3 V for OFF and 0 V for ON.
-3. To view the commands, use `uv run fw monitor --port COM7` (substitute the port listed by `uv run fw ports`). The cycle also runs with the monitor closed.
+2. Select DC volts. Put the black probe on GND and the red probe on GPIO4. The application commands OFF at startup and never switches ON by itself. Expect about 3.3 V. To check both levels, flash release v1.1, which alternates OFF and ON every five seconds.
+3. To view the commands, use `uv run fw monitor --port COM7` (substitute the port listed by `uv run fw ports`).
 4. Before connecting CH1, confirm the module supply rating and check its input specifications. With the module correctly powered and GPIO4 disconnected, measure CH1 relative to DC−. If CH1 rises to 5 V, use a 3.3 V-compatible driver and check its polarity and reset state before using the valve functions. A single voltage reading does not establish switching thresholds or input current.
 
 An ohms or continuity reading across A1/B1 cannot verify switching of this AC SSR. [Omron SSR test guidance](https://www.ia.omron.com/support/faq/answer/18/faq02058/)
 
 ## Connecting to the coffee machine
 
-The five-second loop in `main/app_main.cpp` is a bench test. Replace it with calls from the machine's intended control sequence before connecting the machine. Confirm the required valve state at startup, reset, power loss and the end of brewing.
+Release v1.1 and earlier switch the valve every five seconds as a bench test. Do not connect the machine while one of them is installed, and do not roll back to them. The current application only commands OFF. The machine's control sequence is not implemented yet. Confirm the required valve state at startup, reset, power loss and the end of brewing.
 
 Before assigning machine wires, obtain the machine wiring diagram, the valve coil label (AC/DC, voltage and current or VA), and the existing switch's terminal markings and function. A1/B1 form the SSR's AC switching path. Check the coil against the relay's load voltage, minimum running current and inductive load rating. A DC coil needs a DC-rated driver. [G3MB relay datasheet](https://omronkft.hu/pdf_en/g3mb.pdf)
 
@@ -75,11 +116,11 @@ Trên máy mới hoặc khi thiếu công cụ cho S3, chạy `uv run fw bootstr
 
 Khi một tag được đẩy lên GitHub, workflow **Native firmware** chạy unit test rồi
 build firmware trên Ubuntu từ commit của tag. Build xong, workflow đính kèm
-`esp32-s3.zip` vào release của tag đó, và tự tạo release nếu chưa có.
+`esp32-s3.zip` (nạp USB) và `esp32-s3.bin` (OTA) vào release của tag đó, và tự tạo release nếu chưa có.
 
 1. Mở **Releases** trên GitHub, chọn đúng tag. Trong mục **Assets**, bấm
    **esp32-s3.zip** để tải. Nếu file chưa có, chờ workflow chạy xong.
-2. Giữ nguyên file `esp32-s3.zip`. Với bản thử van, để máy cà phê rời khỏi bo vì
+2. Giữ nguyên file `esp32-s3.zip`. Với bản v1.1 trở về trước, để máy cà phê rời khỏi bo vì
    GPIO4 sẽ tự đổi mức sau khi nạp. Cắm một ESP32-S3 qua USB và đóng monitor đang giữ cổng.
 3. Mở terminal trong thư mục tải về. Với Python 3.11 (có `venv` và `pip`) và
    kết nối Internet, chạy một lệnh:

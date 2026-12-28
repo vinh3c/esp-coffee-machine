@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Máy cà phê</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ec;--card:#fff;--text:#241c17;--muted:#6f635a;--line:#ddd4ca;--accent:#8a4b22;--on:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c18;--text:#f1e9e2;--muted:#b3a59a;--line:#40362f;--accent:#e0a070;--on:#241408;--bad:#ff9b91}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 16px}h2{font-size:1.1rem;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+p{margin:0 0 10px}.muted{color:var(--muted);font-size:.9rem}.bad{color:var(--bad)}
+.row{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.row b{text-align:right;overflow-wrap:anywhere}
+label{display:block;margin:10px 0 4px}
+input,select,button{font:inherit;width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:8px 12px;background:var(--card);color:var(--text)}
+button{margin-top:12px;cursor:pointer}button.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.5;cursor:default}progress{width:100%;accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+summary{cursor:pointer;font-weight:600}code{user-select:all}
+</style>
+</head>
+<body>
+<main>
+<h1>Máy cà phê</h1>
+<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại…</p>
+
+<section id="connected" hidden>
+<h2>Đã vào Wi-Fi</h2>
+<p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
+<div class="row"><span>Địa chỉ</span><b><code id="c-host"></code></b></div>
+<div class="row"><span>Hoặc IP</span><b><code id="c-ip"></code></b></div>
+<div class="row"><span>Mật khẩu thiết bị</span><b><code id="c-pass"></code></b></div>
+<p class="muted">Mạng cài đặt sẽ tự tắt sau khoảng 3 phút.</p>
+</section>
+
+<section>
+<h2>Firmware</h2>
+<div class="row"><span>Đang chạy</span><b id="version">…</b></div>
+<div class="row"><span>Bản mới nhất</span><b id="latest">Chưa kiểm tra</b></div>
+<p id="rolled" class="bad" hidden></p>
+<p id="u-text" role="status"></p>
+<progress id="bar" max="100" value="0" aria-label="Tiến độ cập nhật" hidden></progress>
+<button id="install" class="main" hidden></button>
+<button id="check">Kiểm tra bản mới</button>
+<details style="margin-top:14px">
+<summary>Cập nhật từ file .bin</summary>
+<label for="file">File firmware (esp32-s3.bin)</label>
+<input id="file" type="file" accept=".bin">
+<button id="upload">Tải lên và cài</button>
+</details>
+</section>
+
+<section>
+<details id="wifi">
+<summary>Wi-Fi: <span id="w-text">…</span></summary>
+<p id="w-error" class="bad" role="alert" hidden></p>
+<form id="w-form">
+<label for="ssid">Tên mạng (2.4 GHz)</label>
+<input id="ssid" list="networks" maxlength="32" autocomplete="off" autocapitalize="none" required>
+<datalist id="networks"></datalist>
+<select id="pick" aria-label="Chọn mạng tìm thấy" style="margin-top:8px" hidden></select>
+<button type="button" id="scan">Tìm mạng</button>
+<label for="wpass">Mật khẩu Wi-Fi</label>
+<input id="wpass" type="password" maxlength="64" autocomplete="off">
+<button class="main" id="connect">Kết nối</button>
+</form>
+</details>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const ERRORS = {
+  release_not_found: 'Không tìm thấy bản phát hành. Repo có thể đang private, hoặc Release chưa có file esp32-s3.bin.',
+  download_failed: 'Không tải được từ GitHub. Kiểm tra Internet rồi thử lại.',
+  release_changed: 'Bản phát hành vừa thay đổi. Hãy kiểm tra lại.',
+  invalid_image: 'File không phải firmware hợp lệ của máy này.',
+  upload_failed: 'Tải file lên bị gián đoạn.',
+  flash_failed: 'Không ghi được bộ nhớ flash.',
+  out_of_memory: 'Máy không đủ bộ nhớ. Khởi động lại rồi thử lại.',
+  busy: 'Máy đang bận. Thử lại sau vài giây.',
+  wrong_password: 'Sai mật khẩu Wi-Fi.',
+  not_found: 'Không thấy mạng này. Máy chỉ dùng được Wi-Fi 2.4 GHz.',
+  unsupported_security: 'Kiểu bảo mật của mạng này không được hỗ trợ (cần WPA2 trở lên).',
+  failed: 'Không kết nối được Wi-Fi này.',
+  invalid: 'Thông tin chưa hợp lệ. Mật khẩu Wi-Fi cần 8–64 ký tự.',
+  password: 'Sai mật khẩu thiết bị.',
+};
+const explain = code => ERRORS[code] || 'Có lỗi xảy ra. Thử lại sau.';
+const show = (id, on) => { $(id).hidden = !on; };
+let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, note = '';
+
+const stored = () => { try { return localStorage.getItem('password') || ''; } catch { return ''; } };
+const store = value => { try { localStorage.setItem('password', value); } catch {} };
+let password = stored();
+
+function askPassword(message) {
+  const value = prompt(message + ' (hiện khi cài Wi-Fi, hoặc trong log USB):');
+  if (!value) return false;
+  password = value.trim();
+  return true;
+}
+// Setup clients are trusted by the device; others need the device password.
+function ready() {
+  return status?.setup || password || askPassword('Nhập mật khẩu thiết bị');
+}
+async function call(path, body) {
+  for (;;) {
+    const options = { headers: { 'X-Device-Password': password } };
+    if (body) {
+      options.method = 'POST';
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (response.status === 401) {
+      if (askPassword('Mật khẩu thiết bị chưa đúng, nhập lại')) continue;
+      throw new Error('password');
+    }
+    if (!response.ok) throw new Error(data.error);
+    if (password) store(password);
+    return data;
+  }
+}
+
+function render() {
+  const { wifi, update } = status;
+  const onTarget = wifi.state === 'connected';
+  $('version').textContent = status.version;
+  $('latest').textContent = update.latest || 'Chưa kiểm tra';
+  show('rolled', update.rolled_back);
+  $('rolled').textContent = `Bản ${update.rolled_back} không chạy ổn định nên máy đã quay về bản cũ.`;
+
+  const busy = uploading || ['checking', 'installing', 'restarting'].includes(update.state);
+  const messages = {
+    checking: 'Đang kiểm tra…',
+    current: 'Bạn đang dùng bản mới nhất.',
+    available: 'Có bản mới.',
+    installing: `Đang cài… ${update.progress}%. Đừng tắt máy.`,
+    restarting: 'Cài xong. Máy đang khởi động lại…',
+    failed: explain(update.error),
+  };
+  if (!uploading) {
+    $('u-text').textContent = note || messages[update.state] || '';
+    $('u-text').className = !note && update.state === 'failed' ? 'bad' : '';
+    show('bar', update.state === 'installing');
+    $('bar').value = update.progress;
+  }
+  show('install', update.state === 'available' && !uploading);
+  $('install').textContent = `Cập nhật lên ${update.latest}`;
+  $('check').disabled = busy || !onTarget;
+  $('upload').disabled = busy;
+
+  $('w-text').textContent = { connected: wifi.ssid, connecting: `đang kết nối ${wifi.ssid}…`,
+    disconnected: `mất kết nối ${wifi.ssid}`, unconfigured: 'chưa cài đặt' }[wifi.state];
+  show('w-error', wifi.error);
+  $('w-error').textContent = wifi.error ? explain(wifi.error) : '';
+  $('connect').disabled = $('scan').disabled = wifi.state === 'connecting';
+  show('connected', status.setup && onTarget);
+  if (status.setup && onTarget) {
+    $('c-ssid').textContent = wifi.ssid;
+    $('c-host').textContent = `http://${status.hostname}.local`;
+    $('c-ip').textContent = `http://${wifi.ip}`;
+    $('c-pass').textContent = status.password;
+  }
+  if (!wifiOpened && wifi.state !== 'connected') {
+    wifiOpened = true;
+    $('wifi').open = true;
+    if (status.setup) scan();
+  }
+}
+
+async function refresh() {
+  if (!uploading) {
+    try {
+      const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
+      status = await response.json();
+      show('offline', false);
+      if (status.update.state === 'restarting') {
+        restartFrom = status.version;
+        note = '';
+      } else if (restartFrom !== null) {
+        note = status.version === restartFrom ? `Máy đã khởi động lại, đang chạy ${status.version}.`
+                                              : `Đã cập nhật lên ${status.version}.`;
+        restartFrom = null;
+      }
+      render();
+      if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle') {
+        checked = true;
+        await fetch('/api/update/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      }
+    } catch {
+      show('offline', restartFrom === null);
+    }
+  }
+  setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
+}
+
+function problem(id, error) {
+  $(id).hidden = false;
+  $(id).className = 'bad';
+  $(id).textContent = ERRORS[error.message] || 'Không liên lạc được với máy. Thử lại sau.';
+}
+
+async function scan() {
+  $('scan').disabled = true;
+  $('scan').textContent = 'Đang tìm…';
+  try {
+    const networks = await call('/api/networks');
+    $('pick').replaceChildren(new Option(networks.length ? 'Chọn mạng tìm thấy…' : 'Không thấy mạng nào', ''),
+      ...networks.map(n => new Option(`${n.ssid}${n.secured ? '' : ' (không mật khẩu)'}`, n.ssid)));
+    show('pick', true);
+  } catch (error) {
+    problem('w-error', error);
+  }
+  $('scan').disabled = false;
+  $('scan').textContent = 'Tìm mạng';
+}
+$('scan').onclick = scan;
+$('pick').onchange = () => { if ($('pick').value) { $('ssid').value = $('pick').value; $('wpass').focus(); } };
+$('w-form').onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await call('/api/wifi', { ssid: $('ssid').value, password: $('wpass').value });
+    $('connect').disabled = true;
+    $('w-text').textContent = 'đang kết nối…';
+    show('w-error', false);
+  } catch (error) { problem('w-error', error); }
+};
+$('check').onclick = async () => {
+  note = '';
+  $('check').disabled = true;
+  try { await call('/api/update/check', {}); $('u-text').textContent = 'Đang kiểm tra…'; }
+  catch (error) { problem('u-text', error); }
+};
+$('install').onclick = async () => {
+  const version = status.update.latest;
+  if (!confirm(`Cập nhật lên ${version}? Máy sẽ khởi động lại. Đừng cập nhật khi đang pha.`)) return;
+  note = '';
+  try { await call('/api/update/install', { version }); show('install', false); }
+  catch (error) { problem('u-text', error); }
+};
+$('upload').onclick = () => {
+  const file = $('file').files[0];
+  if (!file) { problem('u-text', { message: 'invalid_image' }); return; }
+  if (!confirm(`Cài ${file.name}? Máy sẽ khởi động lại. Đừng cập nhật khi đang pha.`) || !ready()) return;
+  note = '';
+  uploading = true;
+  render();
+  show('bar', true);
+  $('u-text').className = '';
+  const request = new XMLHttpRequest();
+  request.open('POST', '/api/firmware');
+  request.setRequestHeader('X-Device-Password', password);
+  request.upload.onprogress = event => {
+    const percent = Math.round(100 * event.loaded / event.total);
+    $('bar').value = percent;
+    $('u-text').textContent = `Đang tải lên… ${percent}%. Đừng tắt máy.`;
+  };
+  request.onloadend = () => {
+    uploading = false;
+    show('bar', false);
+    if (request.status === 202) {
+      if (password) store(password);
+      restartFrom = status.version;
+      $('u-text').textContent = 'Cài xong. Máy đang khởi động lại…';
+      return;
+    }
+    let error = 'upload_failed';
+    try { error = JSON.parse(request.responseText).error; } catch {}
+    if (request.status === 401) { password = ''; store(''); }
+    note = explain(error);
+    render();
+  };
+  request.send(file);
+};
+refresh();
+</script>
+</body>
+</html>
