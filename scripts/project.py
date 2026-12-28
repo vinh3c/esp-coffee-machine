@@ -9,6 +9,11 @@ import shutil
 import subprocess
 import sys
 
+if __package__:
+    from .flash_manifest import flash_arguments
+else:
+    from flash_manifest import flash_arguments
+
 ROOT = Path(__file__).resolve().parent.parent
 # uv runs this CLI in the project's venv. IDF must create its SDK venv using
 # the underlying interpreter, rather than nesting it inside the project venv.
@@ -123,22 +128,7 @@ def serial_command(module, args):
 
 
 def flash(build_dir, port, baud, target=DEFAULT_TARGET):
-    manifest = build_dir / "flasher_args.json"
-    if not manifest.is_file():
-        raise RuntimeError(f"No firmware in {build_dir}. Build first or use --build-dir with extracted CI artifacts.")
-    data = json.loads(manifest.read_text(encoding="utf-8"))
-    chip = TARGETS[target]["idf_target"]
-    manifest_chip = data.get("extra_esptool_args", {}).get("chip", chip)
-    if manifest_chip != chip:
-        raise RuntimeError(f"Firmware is for {manifest_chip}, but --target selects {target}.")
-    args = ["--chip", chip, "--port", port, "--baud", str(baud),
-            "--before", "default_reset", "--after", "hard_reset", "write_flash",
-            *data["write_flash_args"]]
-    for offset, name in data["flash_files"].items():
-        binary = (build_dir / name).resolve()
-        if not binary.is_relative_to(build_dir.resolve()) or not binary.is_file():
-            raise RuntimeError(f"Missing or invalid flash binary: {name}")
-        args.extend([offset, str(binary)])
+    args = flash_arguments(build_dir, port, baud, TARGETS[target]["idf_target"])
     serial_command("esptool", args)
 
 

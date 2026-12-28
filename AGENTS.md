@@ -1,6 +1,8 @@
 # Working on ESP32-S3 Super Mini
 
 - Communicate with the user in Vietnamese. Keep this file in English.
+- Record modules and pin assignments for the person wiring the hardware in
+  `README.md`. Distinguish confirmed connections from planned wiring.
 - Keep the template independent of peripherals and local credentials.
 - Use native Windows, macOS, and Linux workflows and short `uv run fw ...` commands.
   No WSL or Docker requirement. Preserve ESP-IDF v5.4.1 and Python 3.11.13 unless
