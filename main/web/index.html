@@ -25,6 +25,17 @@ nav a{flex:1;text-align:center;padding:12px 4px;color:var(--muted);text-decorati
 nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-weight:700}
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics section{min-width:0}
 .reading{font-size:1.8rem;font-weight:700;margin:12px 0}.unit{font-size:1rem;color:var(--muted)}
+.chart{margin:12px 0 0}
+.chart-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:stretch}
+.chart-axis,.chart-time{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
+.chart-axis{flex-direction:column;text-align:right;line-height:1}
+.chart-time{margin:3px 0 0 40px}
+.chart canvas{display:block;width:100%;height:72px;border-radius:4px}
+.core0{color:var(--accent)}
+.core1{color:#236b73}
+@media(prefers-color-scheme:dark){.core1{color:#77c3cb}}
+.trace{display:inline-block;width:18px;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.core1 .trace{border-top-style:dashed}
 </style>
 </head>
 <body>
@@ -51,10 +62,29 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </section>
 </div>
 <section>
-<h2>Tài nguyên ESP32-S3</h2>
-<div class="row"><span>Heap RAM nội bộ dùng chung</span><b id="heap-usage">—</b></div>
-<div class="row"><span>Tải CPU Core 0</span><b id="core0-load">—</b></div>
-<div class="row"><span>Tải CPU Core 1</span><b id="core1-load">—</b></div>
+<h2>Tải CPU</h2>
+<div class="row">
+<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
+<span class="core1"><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
+</div>
+<div class="chart">
+<div class="chart-grid">
+<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+<canvas id="cpu-chart" width="640" height="144" role="img" aria-label="Tải CPU Core 0 và Core 1 trong 60 giây gần nhất"></canvas>
+</div>
+<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
+</div>
+</section>
+<section>
+<h2>Heap RAM nội bộ dùng chung</h2>
+<p id="heap-usage">—</p>
+<div class="chart">
+<div class="chart-grid">
+<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+<canvas id="heap-chart" width="640" height="144" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
+</div>
+<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
+</div>
 </section>
 <section>
 <h2>Gia nhiệt nồi hơi</h2>
@@ -220,21 +250,74 @@ async function call(path, body, timeout) {
   }
 }
 
-function renderTelemetry(telemetry) {
-  const { heap_used_bytes: used, heap_total_bytes: total } = telemetry ?? {};
-  const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-  const kib = bytes => number.format(bytes / 1024);
-  const percent = value => `${number.format(value)}%`;
-  $('heap-usage').textContent = Number.isFinite(used) && Number.isFinite(total) && total > 0
-    ? `${kib(used)} / ${kib(total)} KiB · ${percent(100 * used / total)}` : '—';
-  for (const core of [0, 1]) {
-    const load = telemetry?.[`core${core}_load_percent`];
-    $(`core${core}-load`).textContent = Number.isFinite(load) ? percent(load) : '—';
+const telemetryWindow = 60000;
+const telemetryHistory = [];
+const telemetryNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+
+function drawTelemetry(canvas, now, series) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { width, height } = canvas;
+  const colors = getComputedStyle(canvas);
+  ctx.clearRect(0, 0, width, height);
+  ctx.strokeStyle = colors.getPropertyValue('--line').trim();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const y of [3, height / 2, height - 3]) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
   }
+  ctx.stroke();
+  for (const [key, color, dash] of series) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    let previous = null;
+    for (const sample of telemetryHistory) {
+      const value = sample[key];
+      if (!Number.isFinite(value)) {
+        previous = null;
+        continue;
+      }
+      const x = 3 + (width - 6) * (1 - (now - sample.time) / telemetryWindow);
+      const y = 3 + (height - 6) * (1 - value / 100);
+      if (previous !== null && sample.time - previous <= 7000) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      previous = sample.time;
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function recordTelemetry(telemetry) {
+  const { heap_used_bytes: used, heap_total_bytes: total } = telemetry ?? {};
+  const kib = bytes => telemetryNumber.format(bytes / 1024);
+  const percent = value => Number.isFinite(value) ? `${telemetryNumber.format(value)}%` : '—';
+  const validPercent = value => Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+  const heap = Number.isFinite(used) && Number.isFinite(total) && total > 0
+    ? validPercent(100 * used / total) : null;
+  const core0 = validPercent(telemetry?.core0_load_percent);
+  const core1 = validPercent(telemetry?.core1_load_percent);
+  $('heap-usage').textContent = heap === null ? '—'
+    : `${kib(used)} / ${kib(total)} KiB · ${percent(heap)}`;
+  $('core0-load').textContent = percent(core0);
+  $('core1-load').textContent = percent(core1);
+  const time = performance.now();
+  telemetryHistory.push({ time, heap, core0, core1 });
+  while (telemetryHistory.length > 64 || telemetryHistory[0].time < time - telemetryWindow) {
+    telemetryHistory.shift();
+  }
+  const core0Color = getComputedStyle($('core0-load')).color;
+  const core1Color = getComputedStyle($('core1-load')).color;
+  drawTelemetry($('cpu-chart'), time, [['core0', core0Color, []], ['core1', core1Color, [9, 6]]]);
+  drawTelemetry($('heap-chart'), time, [['heap', core0Color, []]]);
 }
 
 function render() {
-  renderTelemetry(status?.telemetry);
   const { wifi, update } = status;
   if (initialPage) {
     initialPage = false;
@@ -309,6 +392,7 @@ async function refresh() {
       const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
       if (!response.ok) throw new Error('status');
       status = await response.json();
+      recordTelemetry(status.telemetry);
       deviceOnline = true;
       show('offline', false);
       if (status.update.state === 'restarting') {
@@ -327,7 +411,7 @@ async function refresh() {
       }
     } catch {
       deviceOnline = false;
-      renderTelemetry(null);
+      recordTelemetry(null);
       show('offline', restartFrom === null);
       $('valve-state').textContent = 'Không đọc được · mất kết nối';
       $('valve-start').disabled = true;
