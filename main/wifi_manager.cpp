@@ -48,7 +48,8 @@ QueueHandle_t queue;
 esp_netif_t *ap_netif;
 std::mutex status_mutex;
 Status shared;
-std::string password;
+std::string password;  // Generated once; always the access point's password.
+std::string web_secret;  // Guarded by status_mutex.
 std::string ap_ssid;
 
 // Everything below is owned by the manager task.
@@ -114,6 +115,8 @@ void load_settings()
         ESP_ERROR_CHECK(nvs_set_str(nvs, "password", password.c_str()));
         ESP_ERROR_CHECK(nvs_commit(nvs));
     }
+    size = sizeof(stored);
+    web_secret = nvs_get_str(nvs, "web_password", stored, &size) == ESP_OK ? stored : password;
     nvs_close(nvs);
 }
 
@@ -132,6 +135,30 @@ void store_network(const Credentials *credentials)
     if (result != ESP_OK && result != ESP_ERR_NVS_NOT_FOUND) {
         ESP_LOGE(tag, "Saving the network failed: %s", esp_err_to_name(result));
     }
+}
+
+// Null restores the generated password.
+bool store_web_password(const char *value)
+{
+    nvs_handle_t nvs;
+    esp_err_t result = nvs_open("device", NVS_READWRITE, &nvs);
+    if (result == ESP_OK) {
+        result = value ? nvs_set_str(nvs, "web_password", value) : nvs_erase_key(nvs, "web_password");
+        if (result == ESP_ERR_NVS_NOT_FOUND) {
+            result = ESP_OK;
+        }
+        if (result == ESP_OK) {
+            result = nvs_commit(nvs);
+        }
+        nvs_close(nvs);
+    }
+    if (result != ESP_OK) {
+        ESP_LOGE(tag, "Saving the web password failed: %s", esp_err_to_name(result));
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(status_mutex);
+    web_secret = value ? value : password;
+    return true;
 }
 
 void open_ap()
@@ -305,6 +332,7 @@ void handle(const Message &message)
         break;
     case Event::forget:
         store_network(nullptr);
+        store_web_password(nullptr);
         saved = active = {};
         have_saved = trying_new = attempting = linked = connect_after_disconnect = false;
         esp_wifi_disconnect();
@@ -416,9 +444,22 @@ Status status()
     return shared;
 }
 
-const std::string &device_password()
+std::string web_password()
 {
-    return password;
+    std::lock_guard<std::mutex> lock(status_mutex);
+    return web_secret;
+}
+
+bool is_valid_web_password(const std::string &value)
+{
+    return value.empty()
+        || (value.size() >= 8 && value.size() <= 32
+            && std::all_of(value.begin(), value.end(), [](char c) { return c > ' ' && c <= '~'; }));
+}
+
+bool set_web_password(const std::string &value)
+{
+    return is_valid_web_password(value) && store_web_password(value.c_str());
 }
 
 bool is_setup_client(uint32_t ip)

@@ -32,7 +32,7 @@ summary{cursor:pointer;font-weight:600}code{user-select:all}
 <p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
 <div class="row"><span>Địa chỉ</span><b><code id="c-host"></code></b></div>
 <div class="row"><span>Hoặc IP</span><b><code id="c-ip"></code></b></div>
-<div class="row"><span>Mật khẩu thiết bị</span><b><code id="c-pass"></code></b></div>
+<div class="row"><span>Mật khẩu trang web</span><b><code id="c-pass"></code></b></div>
 <p class="muted">Mạng cài đặt sẽ tự tắt sau khoảng 3 phút.</p>
 </section>
 
@@ -65,7 +65,25 @@ summary{cursor:pointer;font-weight:600}code{user-select:all}
 <button type="button" id="scan">Tìm mạng</button>
 <label for="wpass">Mật khẩu Wi-Fi</label>
 <input id="wpass" type="password" maxlength="64" autocomplete="off">
+<div id="s-pass" hidden>
+<label for="newpass">Mật khẩu trang web (không bắt buộc)</label>
+<input id="newpass" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="newpass-help">
+<p id="newpass-help" class="muted">Dùng khi cập nhật hoặc đổi cài đặt từ Wi-Fi nhà. Từ 8 ký tự, không dấu, không khoảng trắng. Để trống: ai trong mạng nhà cũng cập nhật được máy.</p>
+</div>
 <button class="main" id="connect">Kết nối</button>
+</form>
+</details>
+</section>
+
+<section id="p-section" hidden>
+<details>
+<summary>Mật khẩu trang web: <span id="p-text"></span></summary>
+<form id="p-form">
+<label for="p-new">Mật khẩu mới</label>
+<input id="p-new" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="p-help">
+<p id="p-help" class="muted">Từ 8 ký tự, không dấu, không khoảng trắng. Để trống: ai trong mạng nhà cũng cập nhật được máy. Nếu quên, giữ nút BOOT 5 giây để về mật khẩu gốc.</p>
+<button class="main">Lưu mật khẩu</button>
+<p id="p-result" role="status" hidden></p>
 </form>
 </details>
 </section>
@@ -86,25 +104,26 @@ const ERRORS = {
   unsupported_security: 'Kiểu bảo mật của mạng này không được hỗ trợ (cần WPA2 trở lên).',
   failed: 'Không kết nối được Wi-Fi này.',
   invalid: 'Thông tin chưa hợp lệ. Mật khẩu Wi-Fi cần 8–64 ký tự.',
-  password: 'Sai mật khẩu thiết bị.',
+  password: 'Sai mật khẩu trang web.',
+  invalid_password: 'Mật khẩu trang web cần 8–32 ký tự, không dấu, không khoảng trắng, hoặc để trống.',
 };
 const explain = code => ERRORS[code] || 'Có lỗi xảy ra. Thử lại sau.';
 const show = (id, on) => { $(id).hidden = !on; };
-let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, note = '';
+let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, passwordFilled = false, note = '';
 
 const stored = () => { try { return localStorage.getItem('password') || ''; } catch { return ''; } };
 const store = value => { try { localStorage.setItem('password', value); } catch {} };
 let password = stored();
 
 function askPassword(message) {
-  const value = prompt(message + ' (hiện khi cài Wi-Fi, hoặc trong log USB):');
+  const value = prompt(message + ' (đã đặt khi cài Wi-Fi; mật khẩu gốc nằm trong log USB):');
   if (!value) return false;
   password = value.trim();
   return true;
 }
 // Setup clients are trusted by the device; others need the device password.
 function ready() {
-  return status?.setup || password || askPassword('Nhập mật khẩu thiết bị');
+  return status?.setup || status?.password_required === false || password || askPassword('Nhập mật khẩu trang web');
 }
 async function call(path, body) {
   for (;;) {
@@ -117,7 +136,7 @@ async function call(path, body) {
     const response = await fetch(path, options);
     const data = await response.json();
     if (response.status === 401) {
-      if (askPassword(password ? 'Mật khẩu thiết bị chưa đúng, nhập lại' : 'Nhập mật khẩu thiết bị')) continue;
+      if (askPassword(password ? 'Mật khẩu trang web chưa đúng, nhập lại' : 'Nhập mật khẩu trang web')) continue;
       throw new Error('password');
     }
     if (!response.ok) throw new Error(data.error);
@@ -164,8 +183,15 @@ function render() {
     $('c-ssid').textContent = wifi.ssid;
     $('c-host').textContent = `http://${status.hostname}.local`;
     $('c-ip').textContent = `http://${wifi.ip}`;
-    $('c-pass').textContent = status.password;
+    $('c-pass').textContent = status.password || 'không dùng';
   }
+  show('s-pass', status.setup);
+  if (status.setup && !passwordFilled) {
+    passwordFilled = true;
+    $('newpass').value = status.password;
+  }
+  show('p-section', !status.setup);
+  $('p-text').textContent = status.password_required ? 'đang bật' : 'không dùng';
   if (!wifiOpened && wifi.state !== 'connected') {
     wifiOpened = true;
     $('wifi').open = true;
@@ -224,11 +250,30 @@ $('pick').onchange = () => { if ($('pick').value) { $('ssid').value = $('pick').
 $('w-form').onsubmit = async event => {
   event.preventDefault();
   try {
+    if (status.setup && $('newpass').value !== status.password) await savePassword($('newpass').value);
     await call('/api/wifi', { ssid: $('ssid').value, password: $('wpass').value });
     $('connect').disabled = true;
     $('w-text').textContent = 'đang kết nối…';
     show('w-error', false);
   } catch (error) { problem('w-error', error); }
+};
+async function savePassword(value) {
+  await call('/api/password', { password: value });
+  password = value;
+  store(value);
+  status.password = value;
+}
+$('p-form').onsubmit = async event => {
+  event.preventDefault();
+  const value = $('p-new').value;
+  if (!value && !confirm('Bỏ mật khẩu? Ai trong mạng nhà cũng cập nhật được máy.')) return;
+  try {
+    await savePassword(value);
+    $('p-new').value = '';
+    $('p-result').hidden = false;
+    $('p-result').className = '';
+    $('p-result').textContent = value ? 'Đã lưu mật khẩu mới.' : 'Đã bỏ mật khẩu.';
+  } catch (error) { problem('p-result', error); }
 };
 $('check').onclick = async () => {
   note = '';
