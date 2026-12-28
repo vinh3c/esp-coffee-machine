@@ -37,6 +37,7 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
 
 - **Dashboard** (`/#dashboard`): dành cho nhiệt độ, áp suất và shot đang pha. Hiện chưa tích hợp
   cảm biến hoặc điều khiển pha nên hiển thị chưa có dữ liệu, không hiển thị số đo giả.
+  Mục **Gia nhiệt nồi hơi** báo chưa thể bật vì chưa có cảm biến nhiệt và bộ điều khiển.
 - **Settings** (`/#settings`): Wi-Fi, mật khẩu trang web, version và cập nhật OTA như trước.
   Khi vào mạng cài đặt hoặc chưa cấu hình Wi-Fi, trang tự mở Settings nếu chưa chọn mục khác.
 - **Function Tests** (`/#tests`): kiểm tra từng module khi đấu dây và setup. Hiện có nút
@@ -47,8 +48,8 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
   Dừng vẫn dùng được trong lúc cập nhật. Dùng cùng mật khẩu và quy tắc truy cập như Settings.
 
 Trạng thái ON/OFF trong Function Tests là **lệnh điện**, không phải phản hồi vị trí van.
-Chỉ thử với tải đã sẵn sàng và máy không pha. Bơm, gia nhiệt, cảm biến nhiệt độ và áp suất
-chưa được tích hợp, chưa gán GPIO hoặc xác nhận dây nối; sẽ thêm phép thử khi có module cụ thể.
+Chỉ thử với tải đã sẵn sàng và máy không pha. Bơm và cảm biến nhiệt độ, áp suất
+chưa được tích hợp hoặc gán GPIO.
 Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng báo lại; GND → DC− vẫn là
 đấu nối dự kiến. Chi tiết và các điểm cần xác minh nằm trong phần bench wiring bên dưới.
 
@@ -109,6 +110,37 @@ The controller is an **ESP32-S3 Super Mini** powered through USB. The module is 
 An ohms or continuity reading across A1/B1 cannot verify switching of this AC SSR. [Omron SSR test guidance](https://www.ia.omron.com/support/faq/answer/18/faq02058/)
 
 ## Connecting to the coffee machine
+
+### Gia nhiệt nồi hơi (dự kiến)
+
+Repo gọi chức năng này là **gia nhiệt**. Tải dự kiến là điện trở gia nhiệt nồi hơi
+(*boiler heating element*), tên dùng trong sơ đồ dịch vụ Gaggia Classic 2018. Model
+và điện áp của máy thực tế chưa xác nhận. Gaggiuino có hướng dẫn riêng theo từng biến thể.
+[Sơ đồ dịch vụ Gaggia](https://www.vendingbar.gr/vb2/wp-content/uploads/2025/06/SMA_GAGGIA-CLASSIC-2019_REV03_EN-1.pdf#page=9)
+· [Tài liệu Gaggiuino](https://gaggiuino.github.io/)
+
+| Module | GPIO | Trạng thái |
+| --- | --- | --- |
+| Driver đầu vào cho SSR MGR-1 D4825 | GPIO5 (pad 5) | Dự kiến, chưa đấu và firmware chưa cấu hình chân |
+
+GPIO5 có trên hàng chân của Super Mini thông dụng, hỗ trợ xuất số và còn trống trong
+repo. GPIO0 dùng cho BOOT, GPIO4 dùng cho van, GPIO19/20 dùng cho USB Serial/JTAG.
+GPIO5 tránh các chân strapping, bus flash và chân LED GPIO48 của biến thể thông dụng.
+Cần đối chiếu pad 5 và dây đã lắp trên bo thực tế trước khi chốt.
+[Pinout Super Mini](https://chiptron.eu/pinouts/esp32-s3-super-mini-pinout/)
+· [Bảng GPIO ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/v5.4.1/esp32s3/api-reference/peripherals/gpio.html)
+
+MGR công bố dòng D48 nhận 3–32 V DC ở đầu vào và đóng cắt tải AC. Thông số dòng
+điều khiển trên trang hãng là của D4840. Cần thông số riêng của D4825 và kiểm tra
+driver trước khi đấu. Chưa xác nhận kích trực tiếp bằng GPIO 3,3 V. Driver tương lai
+cần giữ SSR OFF ngay cả khi GPIO thả nổi lúc reset hoặc mất nguồn ESP32.
+[Tài liệu MGR D48](https://mgrssr.com/mgr-1-d48.html)
+
+Giữ đầu vào và tải SSR gia nhiệt rời khỏi mạch ở giai đoạn này. Cần xác nhận model,
+sơ đồ máy, tải và tản nhiệt SSR, cảm biến, cùng các liên động nhiệt hiện hữu, kể cả
+bảo vệ quá nhiệt độc lập. Khi có bộ điều khiển, Dashboard chỉ cấp quyền gia nhiệt
+qua bộ điều khiển đó. Khởi động, lỗi cảm biến, quá nhiệt và lệnh tắt phải đưa đầu ra
+về OFF. Function Tests không cấp điện trực tiếp cho điện trở gia nhiệt.
 
 Release v1.1 and earlier switch the valve every five seconds as a bench test. Do not connect the machine while one of them is installed, and do not roll back to them. The current application commands OFF at startup and only energizes the valve when a user starts the two-second function test. The machine's control sequence is not implemented yet. Confirm the required valve state at startup, reset, power loss and the end of brewing.
 
