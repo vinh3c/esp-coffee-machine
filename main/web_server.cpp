@@ -12,8 +12,11 @@
 #include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_err.h"
+#include "esp_flash.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
+#include "esp_image_format.h"
+#include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -173,6 +176,31 @@ esp_err_t get_page(httpd_req_t *request)
     return httpd_resp_sendstr(request, index_html);
 }
 
+struct FlashCapacity {
+    uint32_t chip_bytes = 0;
+    uint32_t slot_bytes = 0;
+    uint32_t image_bytes = 0;
+};
+
+FlashCapacity read_flash_capacity()
+{
+    FlashCapacity capacity;
+    if (esp_flash_get_physical_size(nullptr, &capacity.chip_bytes) != ESP_OK) {
+        capacity.chip_bytes = 0;
+    }
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    if (running) {
+        const esp_partition_pos_t position{running->address, running->size};
+        esp_image_metadata_t metadata{};
+        capacity.slot_bytes = running->size;
+        if (esp_image_get_metadata(&position, &metadata) == ESP_OK
+            && metadata.image_len <= running->size) {
+            capacity.image_bytes = metadata.image_len;
+        }
+    }
+    return capacity;
+}
+
 void add_telemetry(cJSON *root)
 {
     cJSON *telemetry = cJSON_AddObjectToObject(root, "telemetry");
@@ -181,6 +209,16 @@ void add_telemetry(cJSON *root)
     const size_t free = heap_caps_get_free_size(caps);
     cJSON_AddNumberToObject(telemetry, "heap_used_bytes", total - free);
     cJSON_AddNumberToObject(telemetry, "heap_total_bytes", total);
+
+    static const FlashCapacity flash = read_flash_capacity();
+    cJSON *storage = cJSON_AddObjectToObject(telemetry, "flash");
+    if (flash.chip_bytes) {
+        cJSON_AddNumberToObject(storage, "chip_bytes", flash.chip_bytes);
+    }
+    if (flash.image_bytes) {
+        cJSON_AddNumberToObject(storage, "image_bytes", flash.image_bytes);
+        cJSON_AddNumberToObject(storage, "slot_remaining_bytes", flash.slot_bytes - flash.image_bytes);
+    }
 
     double load[] = {-1, -1};
 #if configGENERATE_RUN_TIME_STATS && CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER \

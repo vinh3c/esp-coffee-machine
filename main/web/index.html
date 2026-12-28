@@ -87,6 +87,13 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </div>
 </section>
 <section>
+<h2>Flash</h2>
+<div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
+<div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
+<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
+<p class="muted">Phần còn lại chỉ tính trong phân vùng firmware đang chạy. Phân vùng OTA còn lại và các vùng dữ liệu được dành riêng.</p>
+</section>
+<section>
 <h2>Gia nhiệt nồi hơi</h2>
 <p>Chưa có điều khiển nhiệt độ tự động. Phép thử tín hiệu SSR nằm trong Function Tests.</p>
 </section>
@@ -306,6 +313,11 @@ function recordTelemetry(telemetry) {
     : `${kib(used)} / ${kib(total)} KiB · ${percent(heap)}`;
   $('core0-load').textContent = percent(core0);
   $('core1-load').textContent = percent(core1);
+  const flashSize = (bytes, divisor, unit) => Number.isFinite(bytes)
+    ? `${telemetryNumber.format(bytes / divisor)} ${unit}` : '—';
+  $('flash-chip').textContent = flashSize(telemetry?.flash?.chip_bytes, 1024 * 1024, 'MiB');
+  $('flash-image').textContent = flashSize(telemetry?.flash?.image_bytes, 1024, 'KiB');
+  $('flash-remaining').textContent = flashSize(telemetry?.flash?.slot_remaining_bytes, 1024, 'KiB');
   const time = performance.now();
   telemetryHistory.push({ time, heap, core0, core1 });
   while (telemetryHistory.length > 64 || telemetryHistory[0].time < time - telemetryWindow) {
