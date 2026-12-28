@@ -15,7 +15,7 @@ PSRAM chưa bật.
 4. Lưu địa chỉ IP và mật khẩu trang web hiện trên trang, rồi mở `http://coffee.local/`
    từ Wi-Fi nhà. Nếu điện thoại không hỗ trợ mDNS, dùng IP.
 
-Mật khẩu trang web dùng để cập nhật hoặc đổi cài đặt từ mạng nhà, và đổi được trên trang home.
+Mật khẩu trang web dùng để cập nhật, đổi cài đặt hoặc thử van từ mạng nhà, và đổi được trong **Settings**.
 Ban đầu nó giống mật khẩu gốc của mạng cài đặt. Đổi nó không làm đổi mật khẩu mạng cài đặt, nên
 mã QR vẫn dùng được. Nếu để trống, ai trong mạng nhà cũng nạp được firmware. Trang dùng HTTP không mã hóa, nên chỉ dùng trong mạng tin cậy và không mở cổng ra Internet.
 
@@ -33,12 +33,31 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
 
 Đừng giữ BOOT khi cấp điện hoặc reset, vì chip sẽ vào chế độ nạp. Nút RESET chỉ khởi động lại chip.
 
+## Dashboard, Settings và Function Tests
+
+- **Dashboard** (`/#dashboard`): dành cho nhiệt độ, áp suất và shot đang pha. Hiện chưa tích hợp
+  cảm biến hoặc điều khiển pha nên hiển thị chưa có dữ liệu, không hiển thị số đo giả.
+- **Settings** (`/#settings`): Wi-Fi, mật khẩu trang web, version và cập nhật OTA như trước.
+  Khi vào mạng cài đặt hoặc chưa cấu hình Wi-Fi, trang tự mở Settings nếu chưa chọn mục khác.
+- **Function Tests** (`/#tests`): kiểm tra từng module khi đấu dây và setup. Hiện có nút
+  **Thử van 2 giây** và **Dừng / OFF** cho van xả áp qua GPIO4, SSR kích mức thấp.
+  Bộ hẹn giờ chạy trên ESP32, tự trả OFF sau 2 giây dù đóng trang hoặc mất Wi-Fi.
+  Bấm thử lặp trong lúc đang chạy không kéo dài thời gian. Không cho bắt đầu thử khi đang
+  kiểm tra/cài firmware; cũng không cho bắt đầu kiểm tra/cài firmware khi van đang thử.
+  Dừng vẫn dùng được trong lúc cập nhật. Dùng cùng mật khẩu và quy tắc truy cập như Settings.
+
+Trạng thái ON/OFF trong Function Tests là **lệnh điện**, không phải phản hồi vị trí van.
+Chỉ thử với tải đã sẵn sàng và máy không pha. Bơm, gia nhiệt, cảm biến nhiệt độ và áp suất
+chưa được tích hợp, chưa gán GPIO hoặc xác nhận dây nối; sẽ thêm phép thử khi có module cụ thể.
+Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng báo lại; GND → DC− vẫn là
+đấu nối dự kiến. Chi tiết và các điểm cần xác minh nằm trong phần bench wiring bên dưới.
+
 ## Cập nhật qua Wi-Fi
 
-- **Từ GitHub Releases:** trang home so version đang chạy với `esp32-s3.bin` của release
+- **Từ GitHub Releases:** mục Settings so version đang chạy với `esp32-s3.bin` của release
   mới nhất và chỉ cài khi bấm nút. File phải tải được **không cần đăng nhập**, nên repo
   private không dùng được cách này. Đổi địa chỉ bằng `CONFIG_DEVICE_FIRMWARE_URL`. Không đặt token vào firmware.
-- **Từ file:** mở mục **Cập nhật từ file .bin** trên trang home.
+- **Từ file:** mở mục **Cập nhật từ file .bin** trong Settings.
 - **Từ máy phát triển:** `uv run fw ota` build rồi nạp tới `coffee.local`. Dùng
   `--host 192.168.1.50` nếu cần IP. Có thể đặt mật khẩu trang web trong biến `FW_DEVICE_PASSWORD`.
 
@@ -63,6 +82,13 @@ Run `uv run fw test` with a native C++ compiler (GCC, Clang or an MSVC developer
 The host tests call the firmware functions with a simulated GPIO driver. They check that
 initialization latches GPIO4 HIGH before enabling output, ON drives it LOW, and OFF restores
 it to HIGH. Measuring the physical pin and checking the relay are separate bench tests.
+The function-test checks simulate the timer and valve driver to verify the two-second
+timeout, duplicate-start rejection, repeatable Stop, stale callbacks and timer-start failure.
+
+For browser checks against a simulated device, run
+`uv run --no-project --with playwright python tests/web/check_ui.py` on a machine with
+Microsoft Edge installed. This checks desktop/mobile navigation, preserved Settings forms,
+valve commands, update interlocks and connection loss/recovery without operating hardware.
 
 ## Bench wiring and verification
 
@@ -76,7 +102,7 @@ The controller is an **ESP32-S3 Super Mini** powered through USB. The module is 
 | Machine load circuit | A1 and B1 | Leave both terminals empty for the USB bench test |
 
 1. Disconnect power before changing wires. For the GPIO-only test leave DC+ and CH1 disconnected, then power the ESP32 from USB.
-2. Select DC volts. Put the black probe on GND and the red probe on GPIO4. The application commands OFF at startup and never switches ON by itself. Expect about 3.3 V. To check both levels, flash release v1.1, which alternates OFF and ON every five seconds.
+2. Select DC volts. Put the black probe on GND and the red probe on GPIO4. The application commands OFF at startup and never switches ON by itself. Expect about 3.3 V. Open **Function Tests**, then press **Thử van 2 giây**: expect about 0 V for two seconds, then about 3.3 V again. **Dừng / OFF** ends the pulse early.
 3. To view the commands, use `uv run fw monitor --port COM7` (substitute the port listed by `uv run fw ports`).
 4. Before connecting CH1, confirm the module supply rating and check its input specifications. With the module correctly powered and GPIO4 disconnected, measure CH1 relative to DC−. If CH1 rises to 5 V, use a 3.3 V-compatible driver and check its polarity and reset state before using the valve functions. A single voltage reading does not establish switching thresholds or input current.
 
@@ -84,7 +110,7 @@ An ohms or continuity reading across A1/B1 cannot verify switching of this AC SS
 
 ## Connecting to the coffee machine
 
-Release v1.1 and earlier switch the valve every five seconds as a bench test. Do not connect the machine while one of them is installed, and do not roll back to them. The current application only commands OFF. The machine's control sequence is not implemented yet. Confirm the required valve state at startup, reset, power loss and the end of brewing.
+Release v1.1 and earlier switch the valve every five seconds as a bench test. Do not connect the machine while one of them is installed, and do not roll back to them. The current application commands OFF at startup and only energizes the valve when a user starts the two-second function test. The machine's control sequence is not implemented yet. Confirm the required valve state at startup, reset, power loss and the end of brewing.
 
 Before assigning machine wires, obtain the machine wiring diagram, the valve coil label (AC/DC, voltage and current or VA), and the existing switch's terminal markings and function. A1/B1 form the SSR's AC switching path. Check the coil against the relay's load voltage, minimum running current and inductive load rating. A DC coil needs a DC-rated driver. [G3MB relay datasheet](https://omronkft.hu/pdf_en/g3mb.pdf)
 

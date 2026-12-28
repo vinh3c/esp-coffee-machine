@@ -1,4 +1,5 @@
 #include "pressure_relief_valve.h"
+#include "function_tests.h"
 #include "updater.h"
 #include "web_server.h"
 #include "wifi_manager.h"
@@ -36,6 +37,7 @@ bool reachable()
 extern "C" void app_main()
 {
     pressure_relief_valve::initialize();
+    function_tests::initialize();
     ESP_ERROR_CHECK(gpio_set_direction(boot_button, GPIO_MODE_INPUT));
     ESP_ERROR_CHECK(gpio_set_pull_mode(boot_button, GPIO_PULLUP_ONLY));
     initialize_storage();
