@@ -183,10 +183,14 @@ const char *name(updater::State state)
 esp_err_t get_page(httpd_req_t *request)
 {
     httpd_resp_set_type(request, "text/html; charset=utf-8");
-    httpd_resp_set_hdr(request, "Cache-Control", "no-cache");
+    // A reload after a firmware update must fetch the new page, not a stored copy.
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
     httpd_resp_set_hdr(request, "X-Frame-Options", "DENY");
-    // The name is in the page itself, so "Add to Home Screen" picks it up.
-    return httpd_resp_sendstr(request, name_rules::fill(index_html, device_name::get()).c_str());
+    // The name is in the page itself, so "Add to Home Screen" picks it up. The
+    // version lets an open page notice that the firmware changed under it.
+    const std::string page = name_rules::fill(index_html, device_name::get(),
+                                              esp_app_get_description()->version);
+    return httpd_resp_sendstr(request, page.c_str());
 }
 
 // Home screen assets. They are public, like the page.

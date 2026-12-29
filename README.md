@@ -142,6 +142,11 @@ sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scri
 
 ## Cập nhật qua Wi-Fi
 
+Trang đang mở, kể cả app trên màn hình chính iPhone, tự tải lại khi firmware đổi (lên hoặc xuống bản).
+Nếu đang nhập dở, đang thử đầu ra hoặc đang tải file lên thì trang đợi và hiện nút **Tải lại**; trang cũ
+không bật được đầu ra, còn lệnh Dừng vẫn dùng được. App đang chạy bản có từ trước tính năng này phải tắt
+hẳn và mở lại một lần.
+
 - **Từ GitHub Releases:** mục Settings so version đang chạy với `esp32-s3.bin` của release
   mới nhất và chỉ cài khi bấm nút. File phải tải được **không cần đăng nhập**, nên repo
   private không dùng được cách này. Đổi địa chỉ bằng `CONFIG_DEVICE_FIRMWARE_URL`. Không đặt token vào firmware.

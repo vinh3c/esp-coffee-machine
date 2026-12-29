@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="__NAME__">
+<meta name="firmware-version" content="__VERSION__">
 <meta name="theme-color" content="#030a05">
 <style>
 :root{color-scheme:dark;--bg:#030a05;--card:#06120a;--text:#c9f7d3;--muted:#6fb585;--line:#14532a;--dim:#0f7a35;--accent:#33ff66;--core1:#b6ffc8;--warn:#ffb02e;--bad:#ff5c6c;--cell:#0e2b18;--scan:repeating-linear-gradient(0deg,rgba(51,255,102,.04) 0 1px,transparent 1px 3px)}
@@ -16,15 +17,20 @@
 html{background:var(--bg)}
 body{margin:0;background:var(--scan),var(--bg);color:var(--text);font:15px/1.5 ui-monospace,Menlo,Consolas,"Cascadia Mono","Roboto Mono","DejaVu Sans Mono",monospace}
 main{max-width:960px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:12px;border-bottom:2px solid var(--dim)}
-#cup{width:60px;height:60px;image-rendering:pixelated}
+header{display:flex;align-items:center;gap:10px;height:74px;padding-bottom:12px;border-bottom:2px solid var(--dim)}
+#cup{width:60px;height:60px;flex:none;image-rendering:pixelated}
 .title{flex:1;min-width:0}
-h1{font-size:1.45rem;line-height:1.25;margin:0;color:var(--accent);overflow-wrap:anywhere;text-shadow:0 0 8px rgba(51,255,102,.45)}
-h1 small{display:block;font-size:.8rem;font-weight:400;color:var(--muted);text-shadow:none}
+h1{font-size:1.3rem;line-height:1.25;margin:0;white-space:nowrap;color:var(--accent);text-shadow:0 0 8px rgba(51,255,102,.45)}
 #board-name::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:4px;vertical-align:-.12em;background:var(--accent);animation:blink 1.1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#link-state{margin-left:auto;white-space:nowrap;color:var(--muted)}#link-state.bad{color:var(--bad);font-weight:700}
+#link-state{flex:none;width:16ch;margin-left:auto;text-align:right;white-space:nowrap;font-size:.8rem;color:var(--muted)}#link-state.bad{color:var(--bad)}
+@media(max-width:374px){#cup{width:44px;height:44px}}
+/* The same width with or without a scrollbar, so nothing shifts between tabs. */
+html{overflow-y:scroll;scrollbar-gutter:stable}
+/* Every page is at least a screen tall, so switching tabs never moves the scroll position. */
+#page-dashboard,#page-settings,#page-tests{min-height:100vh;min-height:100dvh;align-content:start}
+#stale p{border:1px solid var(--warn);padding:10px 12px}#stale button{margin:0 3px 14px 0}
 .ru{margin:8px 0 0;color:var(--muted);font-size:.8rem;letter-spacing:.08em}
 a{color:var(--accent)}
 h2{font-size:1rem;margin:0 0 10px;color:var(--accent)}
@@ -87,7 +93,7 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 <header>
 <img id="cup" alt="" width="60" height="60">
 <div class="title">
-<h1><small id="brand" hidden>Máy cà phê</small><span id="board-name">Máy cà phê</span></h1>
+<h1><span id="board-name">Máy cà phê</span></h1>
 </div>
 <span id="link-state">[ đang kết nối ]</span>
 </header>
@@ -97,6 +103,7 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 <a href="#settings">Settings</a>
 <a href="#tests">Function Tests</a>
 </nav>
+<div id="stale" role="alert" hidden><p>Trang đã cũ so với máy.</p><button class="main" id="reload">Tải lại</button></div>
 <p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại… <a href="#settings">Xem trong Settings</a></p>
 
 <div id="page-dashboard" class="grid" aria-label="Dashboard">
@@ -312,15 +319,14 @@ function navigate() {
     if (name === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  renderHeader();
 }
-// Only Settings and Function Tests say which board this is.
-function renderHeader() {
-  const name = location.hash === '#settings' || location.hash === '#tests' ? status?.name : null;
-  $('board-name').textContent = name || 'Máy cà phê';
-  show('brand', Boolean(name));
-}
-window.addEventListener('hashchange', navigate);
+window.addEventListener('hashchange', () => {
+  navigate();
+  // Tabs are only clickable while in view, and then nothing scrolls. After a
+  // back gesture from far down a page, return to the tab bar.
+  const nav = document.querySelector('nav');
+  if (scrollY > nav.offsetTop + nav.offsetHeight) scrollTo(0, nav.offsetTop);
+});
 navigate();
 
 const stored = () => { try { return localStorage.getItem('password') || ''; } catch { return ''; } };
@@ -556,6 +562,39 @@ function renderDevice() {
   renderSystem();
 }
 
+// The firmware that served this page. An open home screen app can outlive it.
+const pageVersion = document.querySelector('meta[name="firmware-version"]').content;
+const isStale = () => Boolean(pageVersion && !pageVersion.startsWith('__')
+  && status?.version && status.version !== pageVersion);
+// Each firmware version reloads the page once; after that the button is left.
+const reloadKey = 'reloadedFor';
+
+function typing() {
+  return $('n-name').value !== (shownName ?? '') || ['ssid', 'wpass', 'p-new'].some(id => $(id).value)
+    || (passwordFilled && $('newpass').value !== status.password) || $('file').files.length > 0
+    || Boolean(document.activeElement?.matches('input, select'));
+}
+
+function renderStale() {
+  const stale = isStale();
+  show('stale', stale);
+  if (!stale || uploading || testPending || typing() || $('n-save').disabled
+      || status.tests?.valve_active || status.tests?.heater_active || status.tests?.pending
+      || ['installing', 'restarting'].includes(status.update.state)) return;
+  try {
+    if (sessionStorage.getItem(reloadKey) === status.version) return;
+    sessionStorage.setItem(reloadKey, status.version);
+    sessionStorage.setItem('reloaded', '1');
+  } catch { return; } // Without storage a loop could not be noticed.
+  location.reload();
+}
+$('reload').onclick = () => location.reload();
+// Keep the outcome of an update visible across the automatic reload.
+try {
+  if (sessionStorage.getItem('reloaded')) note = `Đã tải lại trang theo bản ${pageVersion}.`;
+  sessionStorage.removeItem('reloaded');
+} catch {}
+
 const nameAddress = host => `http://${host}.local/`;
 function link(url) {
   const a = document.createElement('a');
@@ -565,7 +604,6 @@ function link(url) {
 function renderName() {
   const { name, hostname, name_peer: peer, wifi } = status;
   if (!name) return;
-  renderHeader();
   document.title = `${name} · Máy cà phê`;
   document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
   // Refill the field only when the stored name changes, not while it is edited.
@@ -602,16 +640,19 @@ function render() {
   $('rolled').textContent = `Bản ${update.rolled_back} không chạy ổn định nên máy đã quay về bản cũ.`;
 
   const busy = uploading || ['checking', 'installing', 'restarting'].includes(update.state);
+  const stale = isStale();
   const outputActive = status.tests?.valve_active || status.tests?.heater_active;
   for (const output of ['valve', 'heater']) {
     $(`${output}-state`).textContent = !deviceOnline ? 'Không đọc được · mất kết nối'
       : status.tests?.[`${output}_active`] ? 'ON · đang thử' : 'OFF';
-    $(`${output}-start`).disabled = !deviceOnline || busy || outputActive || testPending
+    $(`${output}-start`).disabled = !deviceOnline || stale || busy || outputActive || testPending
       || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
     const live = deviceOnline && Boolean(status.tests?.[`${output}_active`]);
     $(`${output}-state`).classList.toggle('warn', live);
     $(`${output}-start`).classList.toggle('live', live);
-    $(`${output}-stop`).disabled = testPending || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
+    // Stop stays available from an outdated page too.
+    $(`${output}-stop`).disabled = testPending
+      || (!stale && output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
   }
   const messages = {
     checking: 'Đang kiểm tra…',
@@ -659,12 +700,20 @@ function render() {
   }
 }
 
+async function readStatus() {
+  const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
+  if (!response.ok) throw new Error('status');
+  return response.json();
+}
+
+let pollTimer, polling = false, pollAgain = false;
 async function refresh() {
+  if (polling) { pollAgain = true; return; }
+  polling = true;
+  clearTimeout(pollTimer);
   if (!uploading) {
     try {
-      const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
-      if (!response.ok) throw new Error('status');
-      status = await response.json();
+      status = await readStatus();
       recordTelemetry(status.telemetry);
       // The loop runs far more often than the page polls, so a frozen count is a stall.
       const cycles = status.control?.cycles;
@@ -681,6 +730,7 @@ async function refresh() {
         restartFrom = null;
       }
       render();
+      renderStale();
       if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle'
           && !status.tests?.valve_active && !status.tests?.heater_active && !testPending && location.hash !== '#tests') {
         checked = true;
@@ -701,8 +751,14 @@ async function refresh() {
       renderDevice();
     }
   }
-  setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
+  polling = false;
+  const delay = pollAgain ? 0 : status?.update.state === 'installing' ? 1000 : 2000;
+  pollAgain = false;
+  pollTimer = setTimeout(refresh, delay);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('pageshow', refresh);
+window.addEventListener('focus', refresh);
 
 function problem(id, error) {
   $(id).hidden = false;
@@ -730,6 +786,11 @@ async function testOutput(output, action) {
   render();
   show('test-result', false);
   try {
+    if (action === 'start') {
+      // Never switch an output on from a page the firmware has moved past.
+      status = await readStatus();
+      if (isStale()) return;
+    }
     await call(`/api/tests/${output}`, { action }, 5000);
     status.tests[`${output}_active`] = action === 'start';
     $('test-result').className = 'wide';
@@ -746,6 +807,7 @@ async function testOutput(output, action) {
   } finally {
     testPending = false;
     render();
+    renderStale();
   }
 }
 for (const output of ['valve', 'heater']) {
@@ -840,6 +902,7 @@ $('upload').onclick = () => {
     uploading = false;
     show('bar', false);
     if (request.status === 202) {
+      $('file').value = '';
       if (password) store(password);
       restartFrom = status.version;
       $('u-text').textContent = 'Cài xong. Máy đang khởi động lại…';
