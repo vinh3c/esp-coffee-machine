@@ -73,6 +73,9 @@ nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 .panel{min-width:0;border-top:1px dashed var(--line);padding-top:12px;margin-bottom:12px}
+/* Three facts side by side above two equal charts; one column on narrow screens. */
+#system .grid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){#system .grid{grid-template-columns:repeat(6,minmax(0,1fr))}#system .panel{grid-column:span 2}#system .chart-panel{grid-column:span 3;order:1}}
 .hero{border-color:var(--dim)}.hero .reading{font-size:3.2rem;line-height:1.2;text-shadow:0 0 8px rgba(51,255,102,.45)}
 #notices p{border:1px solid var(--dim);padding:10px 12px}#notices p.bad{border-color:var(--bad)}
 .reading{font-size:1.8rem;font-weight:700;margin:6px 0;color:var(--accent)}.unit{font-size:1rem;color:var(--muted)}
@@ -221,14 +224,7 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 <div class="row"><span>Wi-Fi (SSID)</span><b id="sys-ssid">—</b></div>
 <div class="row"><span>Địa chỉ IP</span><b id="sys-ip">—</b></div>
 </div>
-<div class="panel">
-<h3>Vòng điều khiển</h3>
-<div class="row"><span>Tình trạng</span><b id="loop-state">—</b></div>
-<div class="row"><span>Chu kỳ danh nghĩa</span><b id="loop-period">—</b></div>
-<div class="row"><span>Số chu kỳ lỡ</span><b id="loop-missed">—</b></div>
-<div class="row"><span>Lần xử lý quá hạn</span><b id="loop-overrun">—</b></div>
-</div>
-<div class="panel">
+<div class="panel chart-panel">
 <h3>Tải CPU</h3>
 <div class="row">
 <span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
@@ -243,7 +239,7 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 </div>
 <p class="muted">Màu vàng: tải từ 70%.</p>
 </div>
-<div class="panel">
+<div class="panel chart-panel">
 <h3>Heap RAM nội bộ dùng chung</h3>
 <p id="heap-usage">—</p>
 <div id="heap-bar" class="meter" aria-hidden="true"></div>
@@ -483,7 +479,6 @@ function recordTelemetry(telemetry) {
 }
 
 // The log covers the coffee machine only; board and network state are in Settings.
-let lastCycles = null, loopStalled = false;
 function renderLog() {
   const lines = [];
   const add = (text, tag, kind = '') => lines.push({ text, tag, kind });
@@ -516,7 +511,6 @@ function renderLog() {
 function renderNotices() {
   const notices = [];
   if (deviceOnline) {
-    if (loopStalled) notices.push(['Máy báo lỗi điều khiển.', 'bad']);
     if (status.name && (status.hostname !== status.name || status.name_peer)) {
       notices.push(['Máy có cảnh báo thiết bị.', 'bad']);
     }
@@ -539,7 +533,7 @@ function renderNotices() {
 }
 
 function renderSystem() {
-  const { wifi, control } = deviceOnline ? status : { wifi: {} };
+  const { wifi } = deviceOnline ? status : { wifi: {} };
   const set = (id, value) => { $(id).textContent = value || '—'; };
   set('sys-name', status?.name);
   set('sys-host', status?.hostname && `http://${status.hostname}.local`);
@@ -547,13 +541,6 @@ function renderSystem() {
   set('sys-version', status?.version);
   set('sys-ssid', wifi.ssid);
   set('sys-ip', wifi.ip);
-  const late = Math.max(control?.missed_periods || 0, control?.work_deadline_misses || 0);
-  set('loop-state', !control ? 'KHÔNG RÕ' : loopStalled ? 'ĐỨNG' : late ? 'CÓ TRỄ' : 'OK');
-  $('loop-state').className = control && loopStalled ? 'bad' : '';
-  const count = value => Number.isFinite(value) ? telemetryNumber.format(value) : '—';
-  set('loop-period', control && `${count(control.period_us / 1000)} ms`);
-  set('loop-missed', count(control?.missed_periods));
-  set('loop-overrun', count(control?.work_deadline_misses));
 }
 
 function renderDevice() {
@@ -715,10 +702,6 @@ async function refresh() {
     try {
       status = await readStatus();
       recordTelemetry(status.telemetry);
-      // The loop runs far more often than the page polls, so a frozen count is a stall.
-      const cycles = status.control?.cycles;
-      loopStalled = cycles !== undefined && cycles === lastCycles;
-      lastCycles = cycles;
       deviceOnline = true;
       show('offline', false);
       if (status.update.state === 'restarting') {

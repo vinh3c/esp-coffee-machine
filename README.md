@@ -56,7 +56,7 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
   Wi-Fi, IP hay địa chỉ; cảnh báo chỉ ghi chung và dẫn sang Settings. Tiêu đề tab và tên app
   trên iPhone vẫn là tên bo.
 - **Settings** (`/#settings`): Wi-Fi, mật khẩu trang web, version và cập nhật OTA như trước.
-  Mục **Hệ thống** có tên và địa chỉ bo, chip, mã bản, mạng, vòng điều khiển, CPU, RAM và flash.
+  Mục **Hệ thống** có tên và địa chỉ bo, chip, mã bản, mạng, CPU, RAM và flash.
   Khi vào mạng cài đặt hoặc chưa cấu hình Wi-Fi, trang tự mở Settings nếu chưa chọn mục khác.
 - **Function Tests** (`/#tests`): kiểm tra từng module khi đấu dây và setup. Hiện có nút
   **Thử van 2 giây** cho van xả áp qua GPIO4 (kích mức thấp) và **Thử SSR 2 giây**

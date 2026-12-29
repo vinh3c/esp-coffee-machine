@@ -306,20 +306,16 @@ def check_terminal_theme(browser):
             "texts => texts.every(t => document.querySelector('#log').textContent.includes(t))",
             arg=list(texts), timeout=7000)
 
-    def text_is(selector, value):
-        page.wait_for_function("([s, v]) => document.querySelector(s).textContent === v",
-                               arg=[selector, value], timeout=7000)
-
     page.goto("http://coffee.local/")
     log_has("lệnh van [ TẮT ]", "lệnh gia nhiệt [ TẮT ]", "cảm biến nhiệt độ [ CHƯA CÓ ]")
-    # A count that never advances means the control loop is stuck.
-    text_is("#loop-state", "ĐỨNG")
-    assert "lỗi điều khiển" in page.locator("#notices").inner_text()
-    state["control"].update(cycles=2000, missed_periods=3)
-    text_is("#loop-missed", "3")
+    # Control loop diagnostics stay in the API and out of every tab.
+    state["control"].update(missed_periods=3, work_deadline_misses=2)
+    page.wait_for_timeout(4500)
+    everything = page.evaluate("document.querySelector('main').textContent.toLowerCase()")
+    for word in ["vòng điều khiển", "lỗi điều khiển", "chu kỳ", "quá hạn"]:
+        assert word not in everything, word
     assert page.evaluate("getComputedStyle(document.querySelector('#board-name'), '::after').animationName") == "none"
     assert page.locator(".warn:visible").count() == 0
-    state["control"]["cycles"] = 3000
     state["tests"]["heater_active"] = True
     state["telemetry"].update(core0_load_percent=95, heap_used_bytes=240 * 1024)
     log_has("lệnh gia nhiệt [ BẬT ]")
