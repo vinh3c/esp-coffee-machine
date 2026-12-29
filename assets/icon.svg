@@ -1,15 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect id="background" width="512" height="512" fill="#8a4b22"/>
-  <!-- The art stays inside the maskable safe circle (radius 40%). -->
-  <g id="art">
-    <g id="steam" fill="none" stroke="#f4f1ec" stroke-opacity=".8" stroke-width="20" stroke-linecap="round">
-      <path d="M214 190C190 164 238 142 214 108"/>
-      <path d="M270 190C246 164 294 142 270 108"/>
-    </g>
-    <path d="M322 260H346C378 260 396 276 396 298C396 328 364 346 296 346" fill="none" stroke="#f4f1ec" stroke-width="26" stroke-linecap="round"/>
-    <path d="M140 238H340V268C340 334 298 374 240 374S140 334 140 268Z" fill="#f4f1ec"/>
-    <ellipse cx="240" cy="238" rx="100" ry="22" fill="#fff"/>
-    <ellipse cx="240" cy="239" rx="82" ry="12" fill="#c9834f"/>
-    <rect x="128" y="392" width="248" height="22" rx="11" fill="#f4f1ec"/>
+  <rect width="512" height="512" fill="#8a4b22"/>
+  <!-- "coffee" from Lucide 0.468.0, ISC license, https://lucide.dev -->
+  <g id="art" transform="translate(256 256) scale(13) translate(-12.5 -11.5)" fill="none" stroke="#f4f1ec" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 2v2M14 2v2M6 2v2"/>
+    <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>
   </g>
 </svg>
