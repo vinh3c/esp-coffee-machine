@@ -1,6 +1,8 @@
 #include "web_server.h"
 #include "board.h"
+#include "device_name.h"
 #include "function_tests.h"
+#include "name_rules.h"
 
 #include "updater.h"
 #include "wifi_manager.h"
@@ -179,10 +181,11 @@ esp_err_t get_page(httpd_req_t *request)
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     httpd_resp_set_hdr(request, "Cache-Control", "no-cache");
     httpd_resp_set_hdr(request, "X-Frame-Options", "DENY");
-    return httpd_resp_sendstr(request, index_html);
+    // The name is in the page itself, so "Add to Home Screen" picks it up.
+    return httpd_resp_sendstr(request, name_rules::fill(index_html, device_name::get()).c_str());
 }
 
-// Home screen assets. They are public, like the page, and change only with the firmware.
+// Home screen assets. They are public, like the page.
 esp_err_t send_asset(httpd_req_t *request, const char *type, const char *data, ssize_t length)
 {
     httpd_resp_set_type(request, type);
@@ -192,7 +195,10 @@ esp_err_t send_asset(httpd_req_t *request, const char *type, const char *data, s
 
 esp_err_t get_manifest(httpd_req_t *request)
 {
-    return send_asset(request, "application/manifest+json", manifest_json, HTTPD_RESP_USE_STRLEN);
+    // Carries the board name, so it must not be cached.
+    httpd_resp_set_type(request, "application/manifest+json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-cache");
+    return httpd_resp_sendstr(request, name_rules::fill(manifest_json, device_name::get()).c_str());
 }
 
 esp_err_t get_touch_icon(httpd_req_t *request)
@@ -303,7 +309,10 @@ esp_err_t get_status(httpd_req_t *request)
     cJSON *root = json.get();
     cJSON_AddStringToObject(root, "version", esp_app_get_description()->version);
     cJSON_AddStringToObject(root, "target", esp_app_get_description()->project_name);
-    cJSON_AddStringToObject(root, "hostname", CONFIG_DEVICE_HOSTNAME);
+    const device_name::Status device = device_name::status();
+    cJSON_AddStringToObject(root, "name", device.name.c_str());
+    cJSON_AddStringToObject(root, "hostname", device.hostname.c_str());
+    cJSON_AddStringToObject(root, "name_peer", device.peer_ip.c_str());
     cJSON_AddBoolToObject(root, "setup", setup);
     if (setup) {
         cJSON_AddStringToObject(root, "password", wifi_manager::web_password().c_str());
@@ -423,6 +432,30 @@ esp_err_t post_password(httpd_req_t *request)
                                                  : reply(request, "500 Internal Server Error", "flash_failed");
 }
 
+esp_err_t post_name(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        return deny(request);
+    }
+    const Json json = read_json(request);
+    std::string holder;
+    switch (device_name::set(json ? text_field(json, "name") : "", holder)) {
+    case device_name::Result::ok:
+        return reply(request, "200 OK");
+    case device_name::Result::invalid:
+        return reply(request, "400 Bad Request", "invalid_name");
+    case device_name::Result::taken: {
+        Json answer(cJSON_CreateObject());
+        cJSON_AddStringToObject(answer.get(), "error", "name_taken");
+        cJSON_AddStringToObject(answer.get(), "ip", holder.c_str());
+        httpd_resp_set_status(request, "409 Conflict");
+        return send_json(request, answer.get());
+    }
+    default:
+        return reply(request, "500 Internal Server Error", "flash_failed");
+    }
+}
+
 esp_err_t post_check(httpd_req_t *request)
 {
     if (!httpd_req_get_hdr_value_len(request, "Content-Type")) {
@@ -495,7 +528,7 @@ void start()
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.core_id = board::wifi_core;
     config.stack_size = 8192;
-    config.max_uri_handlers = 13;
+    config.max_uri_handlers = 14;
     config.lru_purge_enable = true;
     httpd_handle_t server = nullptr;
     ESP_ERROR_CHECK(httpd_start(&server, &config));
@@ -508,6 +541,7 @@ void start()
         {"/api/networks", HTTP_GET, get_networks, nullptr},
         {"/api/wifi", HTTP_POST, post_wifi, nullptr},
         {"/api/password", HTTP_POST, post_password, nullptr},
+        {"/api/name", HTTP_POST, post_name, nullptr},
         {"/api/update/check", HTTP_POST, post_check, nullptr},
         {"/api/update/install", HTTP_POST, post_install, nullptr},
         {"/api/firmware", HTTP_POST, post_firmware, nullptr},

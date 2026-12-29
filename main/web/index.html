@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Máy cà phê</title>
+<title>__NAME__ · Máy cà phê</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Máy cà phê">
+<meta name="apple-mobile-web-app-title" content="__NAME__">
 <meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)">
 <style>
@@ -16,7 +16,8 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
 main{max-width:480px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-h1{font-size:1.5rem;margin:0 0 16px}h2{font-size:1.1rem;margin:0 0 10px}
+h1{font-size:1.5rem;margin:0 0 16px;overflow-wrap:anywhere}h1 small{display:block;font-size:.9rem;font-weight:400;color:var(--muted)}a{color:var(--accent)}
+#name-conflict{border-color:var(--bad);overflow-wrap:anywhere}h2{font-size:1.1rem;margin:0 0 10px}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 p{margin:0 0 10px}.muted{color:var(--muted);font-size:.9rem}.bad{color:var(--bad)}
 .row{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.row b{text-align:right;overflow-wrap:anywhere}
@@ -46,13 +47,14 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </head>
 <body>
 <main>
-<h1>Máy cà phê</h1>
+<h1><small>Máy cà phê</small><span id="board-name">__NAME__</span></h1>
 <nav aria-label="Điều hướng chính">
 <a href="#dashboard" aria-current="page">Dashboard</a>
 <a href="#settings">Settings</a>
 <a href="#tests">Function Tests</a>
 </nav>
 <p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại…</p>
+<section id="name-conflict" class="bad" role="alert" hidden></section>
 
 <div id="page-dashboard" aria-label="Dashboard">
 <div class="metrics">
@@ -119,6 +121,17 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <div class="row"><span>Hoặc IP</span><b><code id="c-ip"></code></b></div>
 <div class="row"><span>Mật khẩu trang web</span><b><code id="c-pass"></code></b></div>
 <p class="muted">Mạng cài đặt sẽ tự tắt sau khoảng 3 phút.</p>
+</section>
+
+<section>
+<h2>Tên thiết bị</h2>
+<form id="n-form">
+<label for="n-name">Tên trong mạng (mở máy bằng tên.local)</label>
+<input id="n-name" maxlength="27" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="n-help" required>
+<p id="n-help" class="muted">Chữ thường không dấu, số và dấu gạch ngang; không bắt đầu hay kết thúc bằng gạch ngang; tối đa 27 ký tự.</p>
+<button class="main" id="n-save">Lưu tên</button>
+<p id="n-result" role="status" hidden></p>
+</form>
 </section>
 
 <section>
@@ -210,12 +223,13 @@ const ERRORS = {
   failed: 'Không kết nối được Wi-Fi này.',
   invalid: 'Thông tin chưa hợp lệ. Mật khẩu Wi-Fi cần 8–64 ký tự.',
   password: 'Sai mật khẩu trang web.',
+  invalid_name: 'Tên chưa hợp lệ. Chỉ dùng chữ thường không dấu, số, dấu gạch ngang ở giữa, tối đa 27 ký tự.',
   invalid_password: 'Mật khẩu trang web cần 8–32 ký tự, không dấu, không khoảng trắng, hoặc để trống.',
 };
 const explain = code => ERRORS[code] || 'Có lỗi xảy ra. Thử lại sau.';
 const show = (id, on) => { $(id).hidden = !on; };
 let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, passwordFilled = false, note = '';
-let testPending = false, initialPage = true, deviceOnline = false;
+let testPending = false, initialPage = true, deviceOnline = false, shownName = null;
 const pages = ['dashboard', 'settings', 'tests'];
 function navigate() {
   const page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
@@ -258,7 +272,7 @@ async function call(path, body, timeout) {
       if (askPassword(password ? 'Mật khẩu trang web chưa đúng, nhập lại' : 'Nhập mật khẩu trang web')) continue;
       throw new Error('password');
     }
-    if (!response.ok) throw new Error(data.error);
+    if (!response.ok) throw Object.assign(new Error(data.error), { data });
     if (password) store(password);
     return data;
   }
@@ -342,8 +356,36 @@ function recordTelemetry(telemetry) {
   drawTelemetry($('heap-chart'), time, [['heap', core0Color, []]]);
 }
 
+const nameAddress = host => `http://${host}.local/`;
+function link(url) {
+  const a = document.createElement('a');
+  a.href = a.textContent = url;
+  return a;
+}
+function renderName() {
+  const { name, hostname, name_peer: peer, wifi } = status;
+  if (!name) return;
+  $('board-name').textContent = name;
+  document.title = `${name} · Máy cà phê`;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
+  // Refill the field only when the stored name changes, not while it is edited.
+  if (shownName !== name) $('n-name').value = shownName = name;
+  const renamed = hostname !== name;
+  show('name-conflict', renamed || Boolean(peer));
+  if (!renamed && !peer) return;
+  const parts = [`Trùng tên “${name}”: ${peer ? `máy ở ${peer}` : 'một thiết bị khác trong mạng'} cũng đang dùng. `];
+  if (renamed) parts.push('Máy này đang trả lời ở ', link(nameAddress(hostname)));
+  else parts.push(`${name}.local có thể mở nhầm máy`);
+  if (wifi.ip) parts.push(renamed ? ' hoặc ' : '; máy này ở ', link(`http://${wifi.ip}/`));
+  parts.push('. Đổi tên một máy trong Settings.');
+  // Rebuild only on change, so the links stay clickable and are announced once.
+  const text = parts.map(part => part.textContent ?? part).join('');
+  if ($('name-conflict').textContent !== text) $('name-conflict').replaceChildren(...parts);
+}
+
 function render() {
   const { wifi, update } = status;
+  renderName();
   if (initialPage) {
     initialPage = false;
     if (!pages.includes(location.hash.slice(1)) && (status.setup || wifi.state === 'unconfigured')) {
@@ -527,6 +569,31 @@ $('p-form').onsubmit = async event => {
     $('p-result').className = '';
     $('p-result').textContent = value ? 'Đã lưu mật khẩu mới.' : 'Đã bỏ mật khẩu.';
   } catch (error) { problem('p-result', error); }
+};
+$('n-form').onsubmit = async event => {
+  event.preventDefault();
+  const value = $('n-name').value;
+  const result = $('n-result');
+  result.hidden = false;
+  result.className = '';
+  result.textContent = 'Đang kiểm tra trong mạng…';
+  $('n-save').disabled = true;
+  try {
+    if (!/^[a-z0-9]([a-z0-9-]{0,25}[a-z0-9])?$/.test(value)) throw new Error('invalid_name');
+    const ip = status.wifi.ip;
+    await call('/api/name', { name: value }, 8000);
+    status.name = status.hostname = shownName = value;
+    status.name_peer = '';
+    result.replaceChildren('Đã đổi tên. Địa chỉ mới: ', link(nameAddress(value)));
+    if (ip) result.append(' · IP vẫn dùng được: ', link(`http://${ip}/`));
+    render();
+  } catch (error) {
+    if (error.message === 'name_taken') {
+      result.className = 'bad';
+      result.textContent = `Tên “${value}” đang được thiết bị ở ${error.data.ip} dùng. Chưa đổi tên.`;
+    } else problem('n-result', error);
+  }
+  $('n-save').disabled = false;
 };
 $('check').onclick = async () => {
   note = '';

@@ -13,9 +13,10 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "main" / "web"
-HTML = (WEB / "index.html").read_text(encoding="utf-8")
+PAGE = (WEB / "index.html").read_text(encoding="utf-8")
+HTML = PAGE.replace("__NAME__", "coffee")  # The firmware fills in the board name.
 BASE_STATUS = {
-    "version": "0.0.0-dev", "hostname": "coffee", "target": "esp32-s3", "setup": False,
+    "version": "0.0.0-dev", "name": "coffee", "hostname": "coffee", "name_peer": "", "target": "esp32-s3", "setup": False,
     "password_required": True,
     "wifi": {"state": "connected", "ssid": "Bench Wi-Fi", "ip": "192.168.1.50", "error": ""},
     "update": {"state": "current", "latest": "", "progress": 0, "error": "", "rolled_back": ""},
@@ -167,10 +168,97 @@ def check_single_core(browser):
     page.close()
 
 
+def check_names(browser, viewport):
+    """Renaming, a refused name, and both ways a duplicate shows up."""
+    label = "iphone" if viewport["width"] < 500 else "desktop"
+    state = copy.deepcopy(BASE_STATUS)
+    state["password_required"] = False
+    posted = []
+
+    def serve(route):
+        request = route.request
+        path = request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=PAGE.replace("__NAME__", state["name"]))
+        elif path == "/api/status":
+            route.fulfill(json=state)
+        elif path == "/api/name":
+            name = request.post_data_json["name"]
+            posted.append(name)
+            if name == "taken":
+                route.fulfill(status=409, json={"error": "name_taken", "ip": "192.168.1.60"})
+            else:
+                state["name"] = state["hostname"] = name
+                route.fulfill(json={})
+        else:
+            raise AssertionError(f"Unexpected request: {path}")
+
+    def shot(name):
+        path = ROOT / ".cache" / "web-tests" / f"name-{name}-{label}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(path), full_page=True)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    def app_title():
+        return page.locator('meta[name="apple-mobile-web-app-title"]').get_attribute("content")
+
+    page = browser.new_page(viewport=viewport)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("http://coffee.local/**", serve)
+    page.goto("http://coffee.local/#settings")
+    page.wait_for_function("document.querySelector('#n-name').value === 'coffee'")
+    assert page.title() == "coffee · Máy cà phê"
+    assert not page.locator("#name-conflict").is_visible()
+    for invalid in ["Coffee", "-a", "a-", "cà-phê", "a b"]:
+        page.locator("#n-name").fill(invalid)
+        page.locator("#n-save").click()
+        page.wait_for_function("document.querySelector('#n-result').textContent.startsWith('Tên chưa hợp lệ')")
+    assert not posted
+    page.locator("#n-name").fill("taken")
+    page.locator("#n-save").click()
+    page.wait_for_function("document.querySelector('#n-result').textContent.includes('192.168.1.60')")
+    assert page.locator("#board-name").inner_text() == "coffee"
+    page.locator("#n-name").fill("coffee-dev")
+    page.locator("#n-save").click()
+    page.wait_for_function("document.querySelector('#board-name').textContent === 'coffee-dev'")
+    assert posted == ["taken", "coffee-dev"]
+    assert page.title() == "coffee-dev · Máy cà phê" and app_title() == "coffee-dev"
+    links = page.locator("#n-result a")
+    assert [links.nth(i).get_attribute("href") for i in range(2)] == [
+        "http://coffee-dev.local/", "http://192.168.1.50/"]
+    shot("renamed")
+
+    # mDNS gave this board a suffix: the page shows the address that really answers.
+    state["hostname"] = "coffee-dev-2"
+    page.get_by_role("link", name="Dashboard", exact=True).click()
+    page.wait_for_function("!document.querySelector('#name-conflict').hidden", timeout=5000)
+    banner = page.locator("#name-conflict")
+    assert "Trùng tên “coffee-dev”" in banner.inner_text()
+    links = banner.locator("a")
+    assert [links.nth(i).get_attribute("href") for i in range(2)] == [
+        "http://coffee-dev-2.local/", "http://192.168.1.50/"]
+    shot("suffixed")
+
+    # This board kept the name, but another one announces the same.
+    state["hostname"] = "coffee-dev"
+    state["name_peer"] = "192.168.1.60"
+    page.wait_for_function("document.querySelector('#name-conflict').textContent.includes('192.168.1.60')",
+                           timeout=5000)
+    assert "có thể mở nhầm máy" in banner.inner_text()
+    assert banner.locator("a").get_attribute("href") == "http://192.168.1.50/"
+    shot("peer")
+    state["name_peer"] = ""
+    page.wait_for_function("document.querySelector('#name-conflict').hidden", timeout=5000)
+    assert not errors, errors
+    page.close()
+
+
 def check_home_screen(browser):
     """App metadata, and content clear of the notch and home bar in both orientations."""
     manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
+    assert manifest["short_name"] == "__NAME__" and "__NAME__" in manifest["name"]
     for icon in manifest["icons"]:
         data = (WEB / icon["src"].lstrip("/")).read_bytes()
         size = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
@@ -204,6 +292,9 @@ if __name__ == "__main__":
             for viewport in [{"width": 960, "height": 800}, {"width": 390, "height": 844}, {"width": 360, "height": 800}]:
                 check(browser, viewport)
                 print(f"Browser checks passed at {viewport['width']}px")
+            for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
+                check_names(browser, viewport)
+                print(f"Browser checks passed for board names at {viewport['width']}px")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
             check_home_screen(browser)

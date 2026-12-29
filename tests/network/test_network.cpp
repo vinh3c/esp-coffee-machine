@@ -1,4 +1,5 @@
 #include "dns_reply.h"
+#include "name_rules.h"
 #include "version.h"
 
 #undef NDEBUG
@@ -56,13 +57,59 @@ void test_dns()
     packet[2] |= 0x80;  // Never answer a reply.
     assert(dns_reply::build(packet, sizeof(query), sizeof(packet), ip) == 0);
 }
+
+void test_names()
+{
+    using name_rules::is_valid;
+    for (const char *good : {"coffee", "coffee-dev", "a", "7", "may-pha-2", "a--b"}) {
+        assert(is_valid(good));
+    }
+    for (const char *bad : {"", "-coffee", "coffee-", "-", "Coffee", "coffee dev", "coffee_dev",
+                            "coffee.local", "c\xc3\xa0-phe", "__NAME__", "a<b"}) {
+        assert(!is_valid(bad));
+    }
+    assert(is_valid(std::string(27, 'a')));
+    assert(!is_valid(std::string(28, 'a')));
+    assert(!is_valid(std::string("ab\0c", 4)));
+}
+
+void test_name_uses()
+{
+    using name_rules::ap_ssid;
+    assert(ap_ssid("coffee", "coffee", 0xA4, 0x84) == "CoffeeMachine-A484");
+    assert(ap_ssid("coffee-dev", "coffee", 0x0A, 0x04) == "coffee-dev-0A04");
+    assert(ap_ssid(std::string(name_rules::max_length, 'a'), "coffee", 1, 2).size() == 32);
+
+    using name_rules::fill;
+    assert(fill("<title>__NAME__</title> __NAME__", "coffee-dev") == "<title>coffee-dev</title> coffee-dev");
+    assert(fill("__NAME__", "a") == "a");
+    assert(fill("no marker", "a") == "no marker");
+
+    const std::string sent = name_rules::beacon("coffee-dev");
+    assert(name_rules::parse_beacon(sent.data(), sent.size()) == "coffee-dev");
+    for (size_t length = 0; length <= sent.size() - std::string("coffee-dev").size(); ++length) {
+        assert(name_rules::parse_beacon(sent.data(), length).empty());
+    }
+    const std::string other = "something-else:coffee";
+    assert(name_rules::parse_beacon(other.data(), other.size()).empty());
+    const std::string bad = name_rules::beacon("Bad Name");
+    assert(name_rules::parse_beacon(bad.data(), bad.size()).empty());
+}
 }
 
 int main(int argc, char **argv)
 {
     assert(argc == 2);
     const std::string name = argv[1];
-    assert(name == "version" || name == "dns");
-    name == "version" ? test_version() : test_dns();
+    if (name == "version") {
+        test_version();
+    } else if (name == "dns") {
+        test_dns();
+    } else if (name == "names") {
+        test_names();
+    } else {
+        assert(name == "name_uses");
+        test_name_uses();
+    }
     return 0;
 }
