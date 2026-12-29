@@ -114,6 +114,12 @@ chưa được tích hợp hoặc gán GPIO.
 Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng báo lại; GND → DC− vẫn là
 đấu nối dự kiến. Chi tiết và các điểm cần xác minh nằm trong phần bench wiring bên dưới.
 
+### Thêm vào màn hình chính iPhone
+
+Trong Safari, mở `http://coffee.local/`, bấm **Chia sẻ** rồi **Thêm vào MH chính**. Trang mở toàn màn
+hình như app. Vì bo dùng HTTP nên không có service worker: vẫn cần cùng mạng với máy. App lưu dữ liệu
+riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
+
 ## Cập nhật qua Wi-Fi
 
 - **Từ GitHub Releases:** mục Settings so version đang chạy với `esp32-s3.bin` của release

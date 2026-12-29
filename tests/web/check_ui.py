@@ -12,7 +12,8 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HTML = (ROOT / "main" / "web" / "index.html").read_text(encoding="utf-8")
+WEB = ROOT / "main" / "web"
+HTML = (WEB / "index.html").read_text(encoding="utf-8")
 BASE_STATUS = {
     "version": "0.0.0-dev", "hostname": "coffee", "target": "esp32-s3", "setup": False,
     "password_required": True,
@@ -166,14 +167,46 @@ def check_single_core(browser):
     page.close()
 
 
+def check_home_screen(browser):
+    """App metadata, and content clear of the notch and home bar in both orientations."""
+    manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
+    for icon in manifest["icons"]:
+        data = (WEB / icon["src"].lstrip("/")).read_bytes()
+        size = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        assert data.startswith(b"\x89PNG") and "{}x{}".format(*size) == icon["sizes"]
+    layouts = [((390, 844), {"top": 0, "right": 0, "bottom": 34, "left": 0}),
+               ((844, 390), {"top": 0, "right": 47, "bottom": 21, "left": 47}),
+               ((390, 844), {"top": 47, "right": 0, "bottom": 34, "left": 0})]
+    for (width, height), insets in layouts:
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+        page.route("http://coffee.local/api/**", lambda route: route.fulfill(json=BASE_STATUS))
+        page.goto("http://coffee.local/")
+        padding = """() => { const s = getComputedStyle(document.querySelector('main'));
+            return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft]; }"""
+        assert page.evaluate(padding) == ["20px", "16px", "40px", "16px"]
+        page.context.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": insets})
+        expected = [20 + insets["top"], max(16, insets["right"]),
+                    40 + insets["bottom"], max(16, insets["left"])]
+        assert page.evaluate(padding) == [f"{value}px" for value in expected]
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        shot = ROOT / ".cache" / "web-tests" / f"home-screen-{width}-{insets['top']}.png"
+        shot.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(shot))
+        page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
         try:
-            for viewport in [{"width": 960, "height": 800}, {"width": 360, "height": 800}]:
+            for viewport in [{"width": 960, "height": 800}, {"width": 390, "height": 844}, {"width": 360, "height": 800}]:
                 check(browser, viewport)
                 print(f"Browser checks passed at {viewport['width']}px")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
+            check_home_screen(browser)
+            print("Browser checks passed for home screen metadata and safe areas")
         finally:
             browser.close()
