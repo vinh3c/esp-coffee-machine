@@ -14,9 +14,8 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "main" / "web"
 SVG = (ROOT / "assets" / "icon.svg").read_text(encoding="utf-8")
-# At tab size the art fills more of the square and the steam is heavier.
-SMALL = (SVG.replace('<g id="art">', '<g id="art" transform="translate(256 256) scale(1.25) translate(-267 -261)">')
-         .replace('stroke-width="20"', 'stroke-width="30"').replace('stroke-opacity=".8"', 'stroke-opacity="1"'))
+# At tab size the art fills more of the square.
+SMALL = SVG.replace("scale(13)", "scale(18)")
 
 
 def render(page, svg, size):
