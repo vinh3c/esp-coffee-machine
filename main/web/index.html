@@ -9,46 +9,86 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="__NAME__">
-<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#030a05">
 <style>
-:root{color-scheme:light dark;--bg:#f4f1ec;--card:#fff;--text:#241c17;--muted:#6f635a;--line:#ddd4ca;--accent:#8a4b22;--on:#fff;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c18;--text:#f1e9e2;--muted:#b3a59a;--line:#40362f;--accent:#e0a070;--on:#241408;--bad:#ff9b91}}
+:root{color-scheme:dark;--bg:#030a05;--card:#06120a;--text:#c9f7d3;--muted:#6fb585;--line:#14532a;--dim:#0f7a35;--accent:#33ff66;--core1:#b6ffc8;--warn:#ffb02e;--bad:#ff5c6c;--cell:#0e2b18;--scan:repeating-linear-gradient(0deg,rgba(51,255,102,.04) 0 1px,transparent 1px 3px)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
-main{max-width:480px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-h1{font-size:1.5rem;margin:0 0 16px;overflow-wrap:anywhere}h1 small{display:block;font-size:.9rem;font-weight:400;color:var(--muted)}a{color:var(--accent)}
-#name-conflict{border-color:var(--bad);overflow-wrap:anywhere}h2{font-size:1.1rem;margin:0 0 10px}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
-p{margin:0 0 10px}.muted{color:var(--muted);font-size:.9rem}.bad{color:var(--bad)}
-.row{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.row b{text-align:right;overflow-wrap:anywhere}
+html{background:var(--bg)}
+body{margin:0;background:var(--scan),var(--bg);color:var(--text);font:15px/1.5 ui-monospace,Menlo,Consolas,"Cascadia Mono","Roboto Mono","DejaVu Sans Mono",monospace}
+main{max-width:960px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:12px;border-bottom:2px solid var(--dim)}
+#cup{width:60px;height:60px;image-rendering:pixelated}
+.title{flex:1;min-width:0}
+h1{font-size:1.45rem;line-height:1.25;margin:0;color:var(--accent);overflow-wrap:anywhere;text-shadow:0 0 8px rgba(51,255,102,.45)}
+h1 small{display:block;font-size:.8rem;font-weight:400;color:var(--muted);text-shadow:none}
+#board-name::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:4px;vertical-align:-.12em;background:var(--accent);animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#link-state{margin-left:auto;white-space:nowrap;color:var(--muted)}
+.ru{margin:8px 0 0;color:var(--muted);font-size:.8rem;letter-spacing:.08em}
+a{color:var(--accent)}
+h2{font-size:1rem;margin:0 0 10px;color:var(--accent)}
+h2::before{content:"> "}
+section{background:var(--scan),var(--card);border:1px solid var(--line);padding:14px;margin-bottom:14px;min-width:0}
+#name-conflict{border-color:var(--bad);overflow-wrap:anywhere}
+p{margin:0 0 10px}.muted{color:var(--muted);font-size:.85rem}.bad{color:var(--bad)}.warn{color:var(--warn)}
+p.bad::before,section.bad::before{content:"[!] ";font-weight:700}
+.row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:6px}.row b{margin-left:auto;text-align:right;overflow-wrap:anywhere}
+.row b.warn{color:var(--warn)}
 label{display:block;margin:10px 0 4px}
-input,select,button{font:inherit;width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:8px 12px;background:var(--card);color:var(--text)}
-button{margin-top:12px;cursor:pointer}button.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
-button:disabled{opacity:.5;cursor:default}progress{width:100%;accent-color:var(--accent)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-summary{cursor:pointer;font-weight:600}code{user-select:all}
-nav{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--line)}
-nav a{flex:1;text-align:center;padding:12px 4px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-size:.9rem}
-nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-weight:700}
-.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics section{min-width:0}
-.reading{font-size:1.8rem;font-weight:700;margin:12px 0}.unit{font-size:1rem;color:var(--muted)}
+input,select,button{font:inherit;font-size:16px;width:100%;min-height:44px;border-radius:0;border:2px solid var(--dim);padding:8px 10px;background:#020804;color:var(--text)}
+input,select{caret-color:var(--accent)}
+input::file-selector-button{font:inherit;margin-right:10px;border:1px solid var(--dim);background:#08200f;color:var(--text)}
+input[type=file]{padding:6px}
+button{width:calc(100% - 3px);margin:12px 3px 3px 0;font-weight:700;cursor:pointer;background:#08200f;box-shadow:3px 3px 0 var(--dim);touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+button.main{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.5;cursor:default;box-shadow:none}
+button.live,button.live:disabled{opacity:1;background:var(--warn);border-color:var(--warn);color:#1a0d00}
+:focus-visible{outline:2px solid var(--warn);outline-offset:3px}
+progress{width:100%;height:16px;appearance:none;-webkit-appearance:none;border:0;background:var(--cell)}
+progress::-webkit-progress-bar{background:var(--cell)}
+progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,var(--accent) 0 8px,var(--bg) 8px 10px)}
+progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,var(--accent) 0 8px,var(--bg) 8px 10px)}
+.meter{--fill:var(--accent);height:14px;margin:8px 0 10px;background:repeating-linear-gradient(90deg,var(--fill) 0 8px,transparent 8px 10px) 0/var(--v,0%) 100% no-repeat,repeating-linear-gradient(90deg,var(--cell) 0 8px,transparent 8px 10px)}
+.meter.warn{--fill:var(--warn)}
+summary{cursor:pointer;font-weight:700;color:var(--accent);padding:10px 0;min-height:44px;overflow-wrap:anywhere}code{user-select:all;color:var(--accent);overflow-wrap:anywhere}
+nav{display:flex;gap:4px;margin:8px 0 16px;border-bottom:1px solid var(--line)}
+nav a{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 2px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-size:.85rem}
+nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color:var(--accent);font-weight:700}
+.log{list-style:none;margin:0 0 14px;padding:0;color:var(--muted);overflow-wrap:anywhere}
+.log li::before{content:"> "}
+.log b{font-weight:700;color:var(--accent);white-space:nowrap}
+.log b.note{color:var(--text)}.log b.warn{color:var(--warn)}.log b.bad{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 14px}
+#page-settings,#page-tests{align-items:start}
+.wide{grid-column:1/-1}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.reading{font-size:1.8rem;font-weight:700;margin:6px 0;color:var(--accent)}.unit{font-size:1rem;color:var(--muted)}
 .chart{margin:12px 0 0}
-.chart-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:stretch}
+.chart-grid{display:grid;grid-template-columns:4ch minmax(0,1fr);gap:8px;align-items:stretch}
 .chart-axis,.chart-time{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
 .chart-axis{flex-direction:column;text-align:right;line-height:1}
-.chart-time{margin:3px 0 0 40px}
-.chart canvas{display:block;width:100%;height:72px;border-radius:4px}
+.chart-time{margin:3px 0 0 calc(4ch + 8px)}
+.chart canvas{display:block;width:100%;height:96px}
 .core0{color:var(--accent)}
-.core1{color:#236b73}
-@media(prefers-color-scheme:dark){.core1{color:#77c3cb}}
-.trace{display:inline-block;width:18px;border-top:2px solid;vertical-align:middle;margin-right:4px}
-.core1 .trace{border-top-style:dashed}
+.core1{color:var(--core1)}
+.trace{display:inline-block;width:14px;height:9px;background:currentColor;border:2px solid currentColor;margin-right:5px}
+.core1 .trace{background:none}
 </style>
 </head>
 <body>
 <main>
+<header>
+<img id="cup" alt="" width="60" height="60">
+<div class="title">
 <h1><small>Máy cà phê</small><span id="board-name">__NAME__</span></h1>
+<div id="board-info" class="muted"></div>
+</div>
+<span id="link-state">[ đang kết nối ]</span>
+</header>
+<p class="ru" lang="ru" aria-hidden="true">КОФЕ-МАШИНА / 1984</p>
 <nav aria-label="Điều hướng chính">
 <a href="#dashboard" aria-current="page">Dashboard</a>
 <a href="#settings">Settings</a>
@@ -57,8 +97,9 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại…</p>
 <section id="name-conflict" class="bad" role="alert" hidden></section>
 
-<div id="page-dashboard" aria-label="Dashboard">
-<div class="metrics">
+<div id="page-dashboard" class="grid" aria-label="Dashboard">
+<ul id="log" class="log wide" aria-label="Trạng thái máy"></ul>
+<div class="metrics wide">
 <section>
 <h2>Nhiệt độ</h2>
 <p class="reading">— <span class="unit">°C</span></p>
@@ -80,24 +121,27 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <div class="chart">
 <div class="chart-grid">
 <div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="cpu-chart" width="640" height="144" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
+<canvas id="cpu-chart" width="640" height="192" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
 </div>
 <div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
 </div>
+<p class="muted">Màu vàng: tải từ 70%.</p>
 </section>
 <section>
 <h2>Heap RAM nội bộ dùng chung</h2>
 <p id="heap-usage">—</p>
+<div id="heap-bar" class="meter" aria-hidden="true"></div>
 <div class="chart">
 <div class="chart-grid">
 <div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="heap-chart" width="640" height="144" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
+<canvas id="heap-chart" width="640" height="192" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
 </div>
 <div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
 </div>
 </section>
 <section>
 <h2>Flash</h2>
+<div id="flash-bar" class="meter" aria-hidden="true"></div>
 <div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
 <div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
 <div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
@@ -114,7 +158,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </section>
 </div>
 
-<div id="page-settings" aria-label="Settings" hidden>
+<div id="page-settings" class="grid" aria-label="Settings" hidden>
 <section id="connected" hidden>
 <h2>Đã vào Wi-Fi</h2>
 <p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
@@ -188,7 +232,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </section>
 </div>
 
-<div id="page-tests" aria-label="Function Tests" hidden>
+<div id="page-tests" class="grid" aria-label="Function Tests" hidden>
 <section>
 <h2>Kiểm tra van xả áp</h2>
 <p>Thử riêng van khi đấu dây và setup. Mỗi lần thử cấp lệnh ON trong 2 giây rồi tự trở về OFF.</p>
@@ -204,7 +248,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <button id="heater-start" class="main" disabled>Thử SSR 2 giây</button>
 <button id="heater-stop" disabled>Dừng / OFF</button>
 </section>
-<p id="test-result" role="status" hidden></p>
+<p id="test-result" class="wide" role="status" hidden></p>
 </div>
 </main>
 <script>
@@ -283,26 +327,60 @@ const telemetryWindow = 60000;
 const telemetryHistory = [];
 const telemetryNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
+// Amber marks high load only; red stays reserved for faults.
+const HIGH_CPU = 70, HIGH_MEMORY = 80, HIGH_FLASH = 90;
+$('cup').src = document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href');
+const theme = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function setMeter(id, percent, high) {
+  $(id).style.setProperty('--v', `${percent ?? 0}%`);
+  $(id).classList.toggle('warn', percent !== null && percent >= high);
+}
+
+function drawGrid(ctx, width, height, rows) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = theme('--cell');
+  for (let row = 0; row <= rows; row++) ctx.fillRect(0, Math.min(height - 2, row * height / rows), width, 2);
+}
+
+// CPU load as piano roll notes: one column per sample, one half per core.
+// Core 0 notes are solid and Core 1 notes hollow, so color is not needed.
+function drawRoll(canvas, now, keys) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { width, height } = canvas;
+  const rows = 12, rowHeight = height / rows, slot = width * 2000 / telemetryWindow;
+  drawGrid(ctx, width, height, rows);
+  let before = null;
+  for (const sample of telemetryHistory) {
+    const right = width * (1 - (now - sample.time) / telemetryWindow);
+    const span = before === null ? slot : Math.max(6, Math.min(slot, width * (sample.time - before) / telemetryWindow));
+    before = sample.time;
+    const note = span / keys.length;
+    keys.forEach((key, core) => {
+      const value = sample[key];
+      if (!Number.isFinite(value)) return;
+      const y = height - (Math.round(value / 100 * (rows - 1)) + 1) * rowHeight;
+      const color = theme(value >= HIGH_CPU ? '--warn' : core ? '--core1' : '--accent');
+      const x = right - span + core * note;
+      if (core) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 2.5, Math.max(2, note - 4), rowHeight - 5);
+      } else {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y + 1, Math.max(3, note - 2), rowHeight - 2);
+      }
+    });
+  }
+}
+
 function drawTelemetry(canvas, now, series) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width, height } = canvas;
-  const colors = getComputedStyle(canvas);
-  ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = colors.getPropertyValue('--line').trim();
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (const y of [3, height / 2, height - 3]) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-  }
-  ctx.stroke();
-  for (const [key, color, dash] of series) {
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 3;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
+  drawGrid(ctx, width, height, 4);
+  for (const [key, high] of series) {
     let previous = null;
     for (const sample of telemetryHistory) {
       const value = sample[key];
@@ -310,16 +388,18 @@ function drawTelemetry(canvas, now, series) {
         previous = null;
         continue;
       }
-      const x = 3 + (width - 6) * (1 - (now - sample.time) / telemetryWindow);
-      const y = 3 + (height - 6) * (1 - value / 100);
-      if (previous !== null && sample.time - previous <= 7000) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-      ctx.fillRect(x - 2, y - 2, 4, 4);
-      previous = sample.time;
+      const x = 5 + (width - 10) * (1 - (now - sample.time) / telemetryWindow);
+      const y = 5 + (height - 10) * (1 - value / 100);
+      ctx.fillStyle = theme(value >= high ? '--warn' : '--accent');
+      // Stepped line, broken when samples are missing.
+      if (previous !== null && sample.time - previous.time <= 7000) {
+        ctx.fillRect(previous.x, previous.y - 2, x - previous.x, 4);
+        ctx.fillRect(x - 2, Math.min(y, previous.y), 4, Math.abs(y - previous.y));
+      }
+      ctx.fillRect(x - 5, y - 5, 10, 10);
+      previous = { time: sample.time, x, y };
     }
-    ctx.stroke();
   }
-  ctx.setLineDash([]);
 }
 
 function recordTelemetry(telemetry) {
@@ -339,6 +419,13 @@ function recordTelemetry(telemetry) {
   $('core0-load').textContent = percent(core0);
   $('core1-load').textContent = percent(core1);
   show('core1-legend', twoCores);
+  for (const [id, value] of [['core0-load', core0], ['core1-load', core1]]) {
+    $(id).classList.toggle('warn', value !== null && value >= HIGH_CPU);
+  }
+  setMeter('heap-bar', heap, HIGH_MEMORY);
+  const image = telemetry?.flash?.image_bytes, free = telemetry?.flash?.slot_remaining_bytes;
+  setMeter('flash-bar', Number.isFinite(image) && Number.isFinite(free) && image + free > 0
+    ? validPercent(100 * image / (image + free)) : null, HIGH_FLASH);
   const flashSize = (bytes, divisor, unit) => Number.isFinite(bytes)
     ? `${telemetryNumber.format(bytes / divisor)} ${unit}` : '—';
   $('flash-chip').textContent = flashSize(telemetry?.flash?.chip_bytes, 1024 * 1024, 'MiB');
@@ -349,12 +436,52 @@ function recordTelemetry(telemetry) {
   while (telemetryHistory.length > 64 || telemetryHistory[0].time < time - telemetryWindow) {
     telemetryHistory.shift();
   }
-  const core0Color = getComputedStyle($('core0-load')).color;
-  const cpuSeries = [['core0', core0Color, []]];
-  if (twoCores) cpuSeries.push(['core1', getComputedStyle($('core1-load')).color, [9, 6]]);
   $('cpu-chart').setAttribute('aria-label', `Tải CPU Core 0${twoCores ? ' và Core 1' : ''} trong 60 giây gần nhất`);
-  drawTelemetry($('cpu-chart'), time, cpuSeries);
-  drawTelemetry($('heap-chart'), time, [['heap', core0Color, []]]);
+  drawRoll($('cpu-chart'), time, twoCores ? ['core0', 'core1'] : ['core0']);
+  drawTelemetry($('heap-chart'), time, [['heap', HIGH_MEMORY]]);
+}
+
+// The log lines only repeat what the last status reply said.
+let lastCycles = null, loopStalled = false;
+function renderLog() {
+  const lines = [];
+  const add = (text, tag, kind = '') => lines.push({ text, tag, kind });
+  if (!deviceOnline) {
+    add('kết nối với máy', 'MẤT', 'bad');
+    add('vòng điều khiển', 'KHÔNG RÕ', 'note');
+    add('lệnh van và gia nhiệt', 'KHÔNG RÕ', 'note');
+  } else {
+    const { wifi, control, tests } = status;
+    add('kết nối với máy', 'OK');
+    const [tag, kind] = { connected: ['OK'], connecting: ['ĐANG NỐI', 'note'],
+      disconnected: ['MẤT', 'bad'], unconfigured: ['CHƯA CÀI', 'note'] }[wifi.state] ?? ['KHÔNG RÕ', 'note'];
+    add(wifi.ssid ? `wi-fi ${wifi.ssid}` : 'wi-fi', tag, kind);
+    if (!control) add('vòng điều khiển', 'KHÔNG RÕ', 'note');
+    else {
+      const name = `vòng điều khiển ${telemetryNumber.format(control.period_us / 1000)} ms`;
+      const late = Math.max(control.missed_periods || 0, control.work_deadline_misses || 0);
+      if (loopStalled) add(name, 'ĐỨNG', 'bad');
+      else if (late) add(name, `LỠ ${late} CHU KỲ`, 'note');
+      else add(name, 'OK');
+    }
+    const active = [['van', tests?.valve_active], ['gia nhiệt', tests?.heater_active]];
+    const on = active.filter(([, value]) => value === true).map(([name]) => name);
+    if (on.length) add(`lệnh ${on.join(' và ')} đang bật`, 'ON', 'warn');
+    else if (tests?.supported === false) add('đầu ra thử trên bo này', 'KHÔNG CÓ', 'note');
+    else if (tests?.pending) add('lệnh van và gia nhiệt', 'ĐANG CHỜ', 'note');
+    else if (active.every(([, value]) => value === false)) add('lệnh van và gia nhiệt đang tắt', 'OK');
+    else add('lệnh van và gia nhiệt', 'KHÔNG RÕ', 'note');
+  }
+  $('link-state').textContent = deviceOnline ? '[ đã kết nối ]' : '[ mất kết nối ]';
+  $('link-state').className = deviceOnline ? '' : 'bad';
+  $('log').replaceChildren(...lines.map(({ text, tag, kind }) => {
+    const item = document.createElement('li');
+    const mark = document.createElement('b');
+    mark.className = kind;
+    mark.textContent = `[ ${tag} ]`;
+    item.append(`${text} `, mark);
+    return item;
+  }));
 }
 
 const nameAddress = host => `http://${host}.local/`;
@@ -387,6 +514,8 @@ function renderName() {
 function render() {
   const { wifi, update } = status;
   renderName();
+  renderLog();
+  $('board-info').textContent = [status.target, `bản ${status.version}`].filter(Boolean).join(', ');
   if (initialPage) {
     initialPage = false;
     if (!pages.includes(location.hash.slice(1)) && (status.setup || wifi.state === 'unconfigured')) {
@@ -410,6 +539,9 @@ function render() {
       : status.tests?.[`${output}_active`] ? 'ON · đang thử' : 'OFF';
     $(`${output}-start`).disabled = !deviceOnline || busy || outputActive || testPending
       || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
+    const live = deviceOnline && Boolean(status.tests?.[`${output}_active`]);
+    $(`${output}-state`).classList.toggle('warn', live);
+    $(`${output}-start`).classList.toggle('live', live);
     $(`${output}-stop`).disabled = testPending || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
   }
   const messages = {
@@ -465,6 +597,10 @@ async function refresh() {
       if (!response.ok) throw new Error('status');
       status = await response.json();
       recordTelemetry(status.telemetry);
+      // The loop runs far more often than the page polls, so a frozen count is a stall.
+      const cycles = status.control?.cycles;
+      loopStalled = cycles !== undefined && cycles === lastCycles;
+      lastCycles = cycles;
       deviceOnline = true;
       show('offline', false);
       if (status.update.state === 'restarting') {
@@ -489,6 +625,11 @@ async function refresh() {
       $('valve-start').disabled = true;
       $('heater-state').textContent = 'Không đọc được · mất kết nối';
       $('heater-start').disabled = true;
+      for (const output of ['valve', 'heater']) {
+        $(`${output}-state`).classList.remove('warn');
+        $(`${output}-start`).classList.remove('live');
+      }
+      renderLog();
     }
   }
   setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
@@ -522,7 +663,7 @@ async function testOutput(output, action) {
   try {
     await call(`/api/tests/${output}`, { action }, 5000);
     status.tests[`${output}_active`] = action === 'start';
-    $('test-result').className = '';
+    $('test-result').className = 'wide';
     $('test-result').textContent = action === 'start'
       ? 'Đã gửi lệnh ON. Máy tự tắt sau 2 giây, kể cả khi đóng trang hoặc mất Wi-Fi.'
       : 'Đã gửi lệnh OFF.';

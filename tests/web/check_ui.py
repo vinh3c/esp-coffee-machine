@@ -20,13 +20,24 @@ BASE_STATUS = {
     "password_required": True,
     "wifi": {"state": "connected", "ssid": "Bench Wi-Fi", "ip": "192.168.1.50", "error": ""},
     "update": {"state": "current", "latest": "", "progress": 0, "error": "", "rolled_back": ""},
-    "tests": {"valve_active": False, "heater_active": False},
+    "tests": {"supported": True, "valve_active": False, "heater_active": False},
+    "control": {"period_us": 10000, "cycles": 1000, "missed_periods": 0, "work_deadline_misses": 0},
     "telemetry": {
         "cpu_count": 2, "core0_load_percent": 20, "core1_load_percent": 35,
         "heap_used_bytes": 128 * 1024, "heap_total_bytes": 256 * 1024,
         "flash": {"chip_bytes": 4 * 1024**2, "image_bytes": 1024**2, "slot_remaining_bytes": 512 * 1024},
     },
 }
+
+
+def serve_icon(route, path):
+    """Answer the favicon and home screen icon requests of the page."""
+    name = path.split("?", 1)[0].lstrip("/")
+    if not name.endswith((".png", ".ico")):
+        return False
+    route.fulfill(content_type="image/x-icon" if name.endswith(".ico") else "image/png",
+                  body=(WEB / name).read_bytes())
+    return True
 
 
 def check(browser, viewport):
@@ -46,13 +57,13 @@ def check(browser, viewport):
         if path == "/":
             route.fulfill(content_type="text/html", body=HTML)
             return
-        if path.startswith("/favicon.ico?"):
-            route.fulfill(content_type="image/x-icon", body=(WEB / "favicon.ico").read_bytes())
+        if serve_icon(route, path):
             return
         if offline:
             route.abort()
             return
         if path == "/api/status":
+            state["control"]["cycles"] += 200
             for output, deadline in expires.items():
                 state["tests"][f"{output}_active"] = time.monotonic() < deadline
             body = state
@@ -80,7 +91,7 @@ def check(browser, viewport):
     assert "Core 0 và Core 1" in page.locator("#cpu-chart").get_attribute("aria-label")
     assert "Chưa tích hợp cảm biến" in page.locator("#page-dashboard").inner_text()
     page.get_by_role("link", name="Settings", exact=True).click()
-    assert page.locator("#page-settings").is_visible()
+    page.locator("#page-settings").wait_for()
     assert not page.locator("#page-dashboard").is_visible()
     assert page.locator("#check").is_visible()
     page.locator("#wifi").evaluate("element => element.open = true")
@@ -120,13 +131,13 @@ def check(browser, viewport):
     assert page.locator("#ssid").input_value() == "Unsaved network"
     page.reload()
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
-    assert page.locator("#page-settings").is_visible()
+    page.locator("#page-settings").wait_for()
     state["setup"] = True
     state["password"] = "bench-password"
     state["wifi"]["state"] = "unconfigured"
     page.goto("http://coffee.local/")
     page.wait_for_url("**/#settings")
-    assert page.locator("#page-settings").is_visible()
+    page.locator("#page-settings").wait_for()
     page.get_by_role("link", name="Function Tests", exact=True).click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
@@ -147,11 +158,11 @@ def check_single_core(browser):
     telemetry["flash"]["chip_bytes"] = 8 * 1024**2
     page = browser.new_page()
     page.add_init_script("""
-        window.dashedCPU = false;
-        const setDash = CanvasRenderingContext2D.prototype.setLineDash;
-        CanvasRenderingContext2D.prototype.setLineDash = function(pattern) {
-            if (this.canvas.id === 'cpu-chart' && pattern.length) window.dashedCPU = true;
-            return setDash.call(this, pattern);
+        window.hollowNotes = false;
+        const strokeRect = CanvasRenderingContext2D.prototype.strokeRect;
+        CanvasRenderingContext2D.prototype.strokeRect = function(...box) {
+            if (this.canvas.id === 'cpu-chart') window.hollowNotes = true;
+            return strokeRect.apply(this, box);
         };
     """)
     page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
@@ -162,7 +173,7 @@ def check_single_core(browser):
     assert page.locator("#core0-load").inner_text() == "20%"
     assert not page.locator("#core1-legend").is_visible()
     assert "Core 1" not in page.locator("#cpu-chart").get_attribute("aria-label")
-    assert not page.evaluate("window.dashedCPU")
+    assert not page.evaluate("window.hollowNotes")
     assert "128 / 192 KiB" in page.locator("#heap-usage").inner_text()
     assert page.locator("#flash-chip").inner_text() == "8 MiB"
     page.get_by_role("link", name="Settings", exact=True).click()
@@ -183,9 +194,10 @@ def check_names(browser, viewport):
         path = request.url.split(".local", 1)[1]
         if path == "/":
             route.fulfill(content_type="text/html", body=PAGE.replace("__NAME__", state["name"]))
-        elif path.startswith("/favicon.ico?"):
-            route.fulfill(content_type="image/x-icon", body=(WEB / "favicon.ico").read_bytes())
+        elif serve_icon(route, path):
+            return
         elif path == "/api/status":
+            state["control"]["cycles"] += 200
             route.fulfill(json=state)
         elif path == "/api/name":
             name = request.post_data_json["name"]
@@ -259,6 +271,59 @@ def check_names(browser, viewport):
     page.close()
 
 
+def check_terminal_theme(browser):
+    """Log lines, load colors and touch targets follow what the API reported."""
+    state = copy.deepcopy(BASE_STATUS)
+    offline = False
+
+    def serve(route):
+        path = route.request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=HTML)
+        elif serve_icon(route, path):
+            return
+        elif offline:
+            route.abort()
+        else:
+            route.fulfill(json=state)
+
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page.route("http://coffee.local/**", serve)
+
+    def log_has(*texts):
+        page.wait_for_function(
+            "texts => texts.every(t => document.querySelector('#log').textContent.includes(t))",
+            arg=list(texts), timeout=7000)
+
+    page.goto("http://coffee.local/")
+    # A count that never advances means the control loop is stuck.
+    log_has("vòng điều khiển 10 ms [ ĐỨNG ]", "lệnh van và gia nhiệt đang tắt [ OK ]")
+    state["control"].update(cycles=2000, missed_periods=3)
+    log_has("[ LỠ 3 CHU KỲ ]")
+    assert page.evaluate("getComputedStyle(document.querySelector('#board-name'), '::after').animationName") == "none"
+    assert page.locator(".warn:visible").count() == 0
+    state["control"]["cycles"] = 3000
+    state["tests"]["heater_active"] = True
+    state["telemetry"].update(core0_load_percent=95, heap_used_bytes=240 * 1024)
+    log_has("lệnh gia nhiệt đang bật [ ON ]")
+    assert "warn" in page.locator("#core0-load").get_attribute("class")
+    assert "warn" in page.locator("#heap-bar").get_attribute("class")
+    offline = True
+    log_has("kết nối với máy [ MẤT ]", "lệnh van và gia nhiệt [ KHÔNG RÕ ]")
+    assert page.locator("#link-state").inner_text() == "[ mất kết nối ]"
+    assert "OK" not in page.locator("#log").inner_text()
+    offline = False
+    log_has("kết nối với máy [ OK ]")
+    for name in ["dashboard", "settings", "tests"]:
+        page.evaluate("name => { location.hash = name; }", name)
+        page.locator(f"#page-{name}").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+        small = page.evaluate("""() => [...document.querySelectorAll('button, nav a, summary, input, select')]
+            .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.outerHTML)""")
+        assert not small, small
+    page.close()
+
+
 def check_home_screen(browser):
     """App metadata, and content clear of the notch and home bar in both orientations."""
     manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -267,6 +332,8 @@ def check_home_screen(browser):
     assert {"192x192", "512x512"} <= {icon["sizes"] for icon in manifest["icons"]}
     assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
     assert (WEB / "favicon.ico").read_bytes().startswith(b"\0\0\1\0")
+    background = manifest["background_color"]
+    assert manifest["theme_color"] == background and f'name="theme-color" content="{background}"' in HTML
     assert 'rel="icon" href="/favicon.ico?v=' in HTML and 'href="/apple-touch-icon.png?v=' in HTML
     for icon in manifest["icons"]:
         path, version = icon["src"].split("?v=")
@@ -280,6 +347,8 @@ def check_home_screen(browser):
     for (width, height), insets in layouts:
         page = browser.new_page(viewport={"width": width, "height": height})
         page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+        page.route("http://coffee.local/*.png?*",
+                   lambda route: serve_icon(route, route.request.url.split(".local", 1)[1]))
         page.route("http://coffee.local/api/**", lambda route: route.fulfill(json=BASE_STATUS))
         page.goto("http://coffee.local/")
         padding = """() => { const s = getComputedStyle(document.querySelector('main'));
@@ -306,6 +375,8 @@ if __name__ == "__main__":
             for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
                 check_names(browser, viewport)
                 print(f"Browser checks passed for board names at {viewport['width']}px")
+            check_terminal_theme(browser)
+            print("Browser checks passed for the terminal theme")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
             check_home_screen(browser)
