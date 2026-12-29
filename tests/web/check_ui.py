@@ -14,19 +14,37 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "main" / "web"
 PAGE = (WEB / "index.html").read_text(encoding="utf-8")
-HTML = PAGE.replace("__NAME__", "coffee")  # The firmware fills in the board name.
+
+
+def filled(name="coffee", version="0.0.0-dev"):
+    """The page as the firmware serves it, with the board name and version filled in."""
+    return PAGE.replace("__NAME__", name).replace("__VERSION__", version)
+
+
+HTML = filled()
 BASE_STATUS = {
     "version": "0.0.0-dev", "name": "coffee", "hostname": "coffee", "name_peer": "", "target": "esp32-s3", "setup": False,
     "password_required": True,
     "wifi": {"state": "connected", "ssid": "Bench Wi-Fi", "ip": "192.168.1.50", "error": ""},
     "update": {"state": "current", "latest": "", "progress": 0, "error": "", "rolled_back": ""},
-    "tests": {"valve_active": False, "heater_active": False},
+    "tests": {"supported": True, "valve_active": False, "heater_active": False},
+    "control": {"period_us": 10000, "cycles": 1000, "missed_periods": 0, "work_deadline_misses": 0},
     "telemetry": {
         "cpu_count": 2, "core0_load_percent": 20, "core1_load_percent": 35,
         "heap_used_bytes": 128 * 1024, "heap_total_bytes": 256 * 1024,
         "flash": {"chip_bytes": 4 * 1024**2, "image_bytes": 1024**2, "slot_remaining_bytes": 512 * 1024},
     },
 }
+
+
+def serve_icon(route, path):
+    """Answer the favicon and home screen icon requests of the page."""
+    name = path.split("?", 1)[0].lstrip("/")
+    if not name.endswith((".png", ".ico")):
+        return False
+    route.fulfill(content_type="image/x-icon" if name.endswith(".ico") else "image/png",
+                  body=(WEB / name).read_bytes())
+    return True
 
 
 def check(browser, viewport):
@@ -46,13 +64,13 @@ def check(browser, viewport):
         if path == "/":
             route.fulfill(content_type="text/html", body=HTML)
             return
-        if path.startswith("/favicon.ico?"):
-            route.fulfill(content_type="image/x-icon", body=(WEB / "favicon.ico").read_bytes())
+        if serve_icon(route, path):
             return
         if offline:
             route.abort()
             return
         if path == "/api/status":
+            state["control"]["cycles"] += 200
             for output, deadline in expires.items():
                 state["tests"][f"{output}_active"] = time.monotonic() < deadline
             body = state
@@ -73,14 +91,14 @@ def check(browser, viewport):
     page.goto("http://coffee.local/")
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
     assert page.locator("#page-dashboard").is_visible()
+    assert "Chưa tích hợp cảm biến" in page.locator("#page-dashboard").inner_text()
+    page.get_by_role("link", name="Settings", exact=True).click()
+    page.locator("#page-settings").wait_for()
     assert page.locator("#device-target").inner_text() == "ESP32-S3"
     assert page.locator("#core0-load").inner_text() == "20%"
     assert page.locator("#core1-legend").is_visible()
     assert page.locator("#core1-load").inner_text() == "35%"
     assert "Core 0 và Core 1" in page.locator("#cpu-chart").get_attribute("aria-label")
-    assert "Chưa tích hợp cảm biến" in page.locator("#page-dashboard").inner_text()
-    page.get_by_role("link", name="Settings", exact=True).click()
-    assert page.locator("#page-settings").is_visible()
     assert not page.locator("#page-dashboard").is_visible()
     assert page.locator("#check").is_visible()
     page.locator("#wifi").evaluate("element => element.open = true")
@@ -120,13 +138,13 @@ def check(browser, viewport):
     assert page.locator("#ssid").input_value() == "Unsaved network"
     page.reload()
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
-    assert page.locator("#page-settings").is_visible()
+    page.locator("#page-settings").wait_for()
     state["setup"] = True
     state["password"] = "bench-password"
     state["wifi"]["state"] = "unconfigured"
     page.goto("http://coffee.local/")
     page.wait_for_url("**/#settings")
-    assert page.locator("#page-settings").is_visible()
+    page.locator("#page-settings").wait_for()
     page.get_by_role("link", name="Function Tests", exact=True).click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
@@ -147,25 +165,24 @@ def check_single_core(browser):
     telemetry["flash"]["chip_bytes"] = 8 * 1024**2
     page = browser.new_page()
     page.add_init_script("""
-        window.dashedCPU = false;
-        const setDash = CanvasRenderingContext2D.prototype.setLineDash;
-        CanvasRenderingContext2D.prototype.setLineDash = function(pattern) {
-            if (this.canvas.id === 'cpu-chart' && pattern.length) window.dashedCPU = true;
-            return setDash.call(this, pattern);
+        window.hollowNotes = false;
+        const strokeRect = CanvasRenderingContext2D.prototype.strokeRect;
+        CanvasRenderingContext2D.prototype.strokeRect = function(...box) {
+            if (this.canvas.id === 'cpu-chart') window.hollowNotes = true;
+            return strokeRect.apply(this, box);
         };
     """)
     page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
     page.route("http://coffee.local/api/status", lambda route: route.fulfill(json=state))
-    page.goto("http://coffee.local/")
+    page.goto("http://coffee.local/#settings")
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
     assert page.locator("#device-target").inner_text() == "ESP32-C3"
     assert page.locator("#core0-load").inner_text() == "20%"
     assert not page.locator("#core1-legend").is_visible()
     assert "Core 1" not in page.locator("#cpu-chart").get_attribute("aria-label")
-    assert not page.evaluate("window.dashedCPU")
+    assert not page.evaluate("window.hollowNotes")
     assert "128 / 192 KiB" in page.locator("#heap-usage").inner_text()
     assert page.locator("#flash-chip").inner_text() == "8 MiB"
-    page.get_by_role("link", name="Settings", exact=True).click()
     page.get_by_text("Cập nhật từ file .bin", exact=True).click()
     assert page.locator("#file-label").inner_text() == "File firmware (esp32-c3.bin)"
     page.close()
@@ -182,10 +199,11 @@ def check_names(browser, viewport):
         request = route.request
         path = request.url.split(".local", 1)[1]
         if path == "/":
-            route.fulfill(content_type="text/html", body=PAGE.replace("__NAME__", state["name"]))
-        elif path.startswith("/favicon.ico?"):
-            route.fulfill(content_type="image/x-icon", body=(WEB / "favicon.ico").read_bytes())
+            route.fulfill(content_type="text/html", body=filled(state["name"], state["version"]))
+        elif serve_icon(route, path):
+            return
         elif path == "/api/status":
+            state["control"]["cycles"] += 200
             route.fulfill(json=state)
         elif path == "/api/name":
             name = request.post_data_json["name"]
@@ -223,10 +241,10 @@ def check_names(browser, viewport):
     page.locator("#n-name").fill("taken")
     page.locator("#n-save").click()
     page.wait_for_function("document.querySelector('#n-result').textContent.includes('192.168.1.60')")
-    assert page.locator("#board-name").inner_text() == "coffee"
+    assert page.locator("#board-name").inner_text() == "Máy cà phê"
     page.locator("#n-name").fill("coffee-dev")
     page.locator("#n-save").click()
-    page.wait_for_function("document.querySelector('#board-name').textContent === 'coffee-dev'")
+    page.wait_for_function("document.querySelector('#sys-name').textContent === 'coffee-dev'")
     assert posted == ["taken", "coffee-dev"]
     assert page.title() == "coffee-dev · Máy cà phê" and app_title() == "coffee-dev"
     links = page.locator("#n-result a")
@@ -234,11 +252,16 @@ def check_names(browser, viewport):
         "http://coffee-dev.local/", "http://192.168.1.50/"]
     shot("renamed")
 
-    # mDNS gave this board a suffix: the page shows the address that really answers.
+    # mDNS gave this board a suffix: Settings shows the address that really answers.
     state["hostname"] = "coffee-dev-2"
     page.get_by_role("link", name="Dashboard", exact=True).click()
-    page.wait_for_function("!document.querySelector('#name-conflict').hidden", timeout=5000)
+    page.wait_for_function("!document.querySelector('#notices').hidden", timeout=5000)
+    assert page.locator("#board-name").inner_text() == "Máy cà phê"
+    assert not page.locator("#name-conflict").is_visible()
+    page.locator("#notices a").click()
     banner = page.locator("#name-conflict")
+    banner.wait_for()
+    assert page.locator("#board-name").inner_text() == "Máy cà phê"
     assert "Trùng tên “coffee-dev”" in banner.inner_text()
     links = banner.locator("a")
     assert [links.nth(i).get_attribute("href") for i in range(2)] == [
@@ -259,6 +282,354 @@ def check_names(browser, viewport):
     page.close()
 
 
+def check_terminal_theme(browser):
+    """Log lines, load colors and touch targets follow what the API reported."""
+    state = copy.deepcopy(BASE_STATUS)
+    offline = False
+
+    def serve(route):
+        path = route.request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=HTML)
+        elif serve_icon(route, path):
+            return
+        elif offline:
+            route.abort()
+        else:
+            route.fulfill(json=state)
+
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page.route("http://coffee.local/**", serve)
+
+    def log_has(*texts):
+        page.wait_for_function(
+            "texts => texts.every(t => document.querySelector('#log').textContent.includes(t))",
+            arg=list(texts), timeout=7000)
+
+    page.goto("http://coffee.local/")
+    log_has("lệnh van [ TẮT ]", "lệnh gia nhiệt [ TẮT ]", "cảm biến nhiệt độ [ CHƯA CÓ ]")
+    # Control loop diagnostics stay in the API and out of every tab.
+    state["control"].update(missed_periods=3, work_deadline_misses=2)
+    page.wait_for_timeout(4500)
+    everything = page.evaluate("document.querySelector('main').textContent.toLowerCase()")
+    for word in ["vòng điều khiển", "lỗi điều khiển", "chu kỳ", "quá hạn"]:
+        assert word not in everything, word
+    assert page.evaluate("getComputedStyle(document.querySelector('#board-name'), '::after').animationName") == "none"
+    assert page.locator(".warn:visible").count() == 0
+    state["tests"]["heater_active"] = True
+    state["telemetry"].update(core0_load_percent=95, heap_used_bytes=240 * 1024)
+    log_has("lệnh gia nhiệt [ BẬT ]")
+    assert "warn" in page.locator("#core0-load").get_attribute("class")
+    assert "warn" in page.locator("#heap-bar").get_attribute("class")
+    offline = True
+    log_has("kết nối với máy [ MẤT ]", "lệnh van [ KHÔNG RÕ ]", "lệnh gia nhiệt [ KHÔNG RÕ ]")
+    assert page.locator("#link-state").inner_text() == "[ mất kết nối ]"
+    assert "OK" not in page.locator("#log").inner_text()
+    offline = False
+    log_has("kết nối với máy [ OK ]")
+    for name in ["dashboard", "settings", "tests"]:
+        page.evaluate("name => { location.hash = name; }", name)
+        page.locator(f"#page-{name}").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+        small = page.evaluate("""() => [...document.querySelectorAll('button, nav a, summary, input, select')]
+            .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.outerHTML)""")
+        assert not small, small
+    page.close()
+
+
+# Everything a screenshot or screen reader picks up from the page as currently shown.
+VISIBLE_CONTENT = """() => {
+    const found = [], walk = element => {
+        if (getComputedStyle(element).display === 'none') return;
+        for (const name of ['title', 'aria-label', 'alt', 'placeholder', 'href', 'src']) {
+            if (element.hasAttribute(name)) found.push(element.getAttribute(name));
+        }
+        if ('value' in element) found.push(String(element.value));
+        for (const node of element.childNodes) {
+            if (node.nodeType === 3) found.push(node.textContent);
+            else if (node.nodeType === 1) walk(node);
+        }
+    };
+    walk(document.body);
+    return found.join('\\n');
+}"""
+
+
+def check_dashboard_privacy(browser, viewport):
+    """The Dashboard gets shared: no network or board details, in any state."""
+    state = copy.deepcopy(BASE_STATUS)
+    state.update(name="bep-nha-an", hostname="bep-nha-an", version="v9.8.7-gfeedbee")
+    state["wifi"].update(ssid="Nha An 5G", ip="192.168.77.31")
+    state["update"].update(state="available", latest="v9.9.9")
+    secrets = ["bep-nha-an", "Nha An 5G", "192.168.77.", ".local", "v9.8.7", "feedbee", "v9.9.9", "ESP32"]
+    offline = False
+
+    def serve(route):
+        path = route.request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=filled(state["name"], state["version"]))
+        elif serve_icon(route, path):
+            return
+        elif offline:
+            route.abort()
+        else:
+            state["control"]["cycles"] += 200
+            route.fulfill(json=state)
+
+    page = browser.new_page(viewport=viewport)
+    page.route("http://coffee.local/**", serve)
+
+    def assert_private():
+        content = page.evaluate(VISIBLE_CONTENT)
+        assert "Shot đang pha" in content
+        leaked = [secret for secret in secrets if secret.lower() in content.lower()]
+        assert not leaked, (leaked, content)
+
+    page.goto("http://coffee.local/")
+    page.wait_for_function("!document.querySelector('#notices').hidden")
+    assert_private()
+    assert "Có bản cập nhật mới" in page.locator("#notices").inner_text()
+    # The tab title still tells two boards apart.
+    assert page.title() == "bep-nha-an · Máy cà phê"
+    offline = True
+    page.wait_for_function("!document.querySelector('#offline').hidden", timeout=7000)
+    assert_private()
+    offline = False
+    state.update(hostname="bep-nha-an-2", name_peer="192.168.77.99")
+    page.wait_for_function("document.querySelector('#notices').textContent.includes('cảnh báo')", timeout=7000)
+    assert_private()
+    # History recorded on the Dashboard is there when Settings opens.
+    page.wait_for_timeout(4500)
+    page.locator("#notices a").first.click()
+    page.locator("#system").wait_for()
+    assert page.evaluate("telemetryHistory.filter(s => s.core0 !== null).length") >= 4
+    system = page.locator("#system").inner_text()
+    for value in ["bep-nha-an", "http://bep-nha-an-2.local", "Nha An 5G", "192.168.77.31",
+                  "v9.8.7-gfeedbee", "ESP32-S3"]:
+        assert value in system, value
+    page.close()
+
+
+def check_fixed_header(browser, viewport):
+    """Header and tab bar sit at the same place on every tab and in every state."""
+    state = copy.deepcopy(BASE_STATUS)
+    state.update(name="bep-nha-an", hostname="bep-nha-an")
+    offline = False
+
+    def serve(route):
+        path = route.request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=filled(state["name"]))
+        elif serve_icon(route, path):
+            return
+        elif offline:
+            route.abort()
+        else:
+            state["control"]["cycles"] += 200
+            route.fulfill(json=state)
+
+    page = browser.new_page(viewport=viewport)
+    page.route("http://coffee.local/**", serve)
+    page.goto("http://coffee.local/")
+    page.wait_for_function("document.querySelector('#version').textContent !== '…'")
+    measure = """() => [...document.querySelectorAll('header, #cup, h1, #link-state, nav, nav a')].map(e => {
+        const box = e.getBoundingClientRect();
+        // The status text changes; its box must not.
+        return [box.x, box.y, box.width, box.height].map(v => Math.round(v * 10) / 10);
+    }).concat([[document.querySelector('header').innerText.replace(/\\[.*\\]/, '').trim(), scrollY]])"""
+    boxes = {}
+
+    def record(state_name, scroll):
+        for tab in ["Dashboard", "Settings", "Function Tests", "Dashboard"]:
+            page.get_by_role("link", name=tab, exact=True).click()
+            page.wait_for_function("scroll => scrollY === scroll", arg=scroll)
+            boxes[f"{state_name}, {tab}"] = page.evaluate(measure)
+
+    record("connected", 0)
+    offline = True
+    page.wait_for_function("!document.querySelector('#offline').hidden", timeout=7000)
+    record("disconnected", 0)
+    offline = False
+    page.wait_for_function("document.querySelector('#offline').hidden", timeout=7000)
+    first = boxes["connected, Dashboard"]
+    different = {key: value for key, value in boxes.items() if value != first}
+    assert not different, (first, different)
+    assert first[-1][0] == "Máy cà phê", first[-1]
+    header, state_box, title = first[0], first[3], first[2]
+    assert title[0] + page.evaluate("document.querySelector('h1').scrollWidth") <= state_box[0] + 0.5
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Scrolled a little, with the tab bar still in view: switching keeps the position.
+    page.evaluate("scrollTo(0, 60)")
+    before = None
+    for tab in ["Settings", "Function Tests", "Dashboard"]:
+        page.get_by_role("link", name=tab, exact=True).click()
+        current = page.evaluate(measure)
+        assert current[-1][1] == 60 and (before is None or current == before), (tab, current, before)
+        before = current
+    print(f"  header {header}, tab bar {first[4]} at {viewport['width']}px")
+    page.close()
+
+
+def check_stale_page(browser):
+    """A page from another firmware reloads once, waits when busy, and cannot switch outputs on."""
+    state = copy.deepcopy(BASE_STATUS)
+    state["password_required"] = False
+    state["version"] = "v1.0"
+    served = {"version": "v1.0"}  # Which firmware's page "/" returns.
+    loads, posts, held = [], [], []
+
+    def serve(route):
+        request = route.request
+        path = request.url.split(".local", 1)[1]
+        if path == "/":
+            loads.append(served["version"])
+            route.fulfill(content_type="text/html", body=filled(version=served["version"]))
+        elif serve_icon(route, path):
+            return
+        elif path == "/api/status":
+            state["control"]["cycles"] += 200
+            route.fulfill(json=state)
+        elif path == "/api/firmware":
+            held.append(route)  # Answered later: the upload is in progress.
+        elif path.startswith("/api/tests/"):
+            posts.append((path.rsplit("/", 1)[-1], request.post_data_json["action"]))
+            route.fulfill(json={})
+        else:
+            route.fulfill(json=[] if path == "/api/networks" else {})
+
+    def flash(version, page_too=True):
+        state["version"] = version
+        if page_too:
+            served["version"] = version
+
+    def open_page(context, hash=""):
+        page = context.new_page()
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.route("http://coffee.local/**", serve)
+        page.goto("http://coffee.local/" + hash)
+        page.wait_for_function("document.querySelector('#version').textContent !== '…'")
+        return page
+
+    def shows(page, version):
+        page.wait_for_function(
+            "v => document.querySelector('meta[name=firmware-version]')?.content === v "
+            "&& document.querySelector('#version').textContent === v", arg=version, timeout=8000)
+
+    def settle(page):
+        page.wait_for_timeout(4500)
+
+    # The version changes while the page is open, then drops back to an older one.
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = open_page(context)
+    flash("v1.1")
+    shows(page, "v1.1")
+    flash("v1.0")
+    shows(page, "v1.0")
+    assert loads == ["v1.0", "v1.1", "v1.0"], loads
+    context.close()
+
+    # Back from the background: checked at once, without waiting for the timer.
+    for event in ["document.dispatchEvent(new Event('visibilitychange'))",
+                  "window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))",
+                  "window.dispatchEvent(new Event('focus'))"]:
+        flash("v1.0")
+        context = browser.new_context()
+        page = context.new_page()
+        page.add_init_script("""
+            const later = window.setTimeout;
+            // A suspended app runs no timers: only the events may poll.
+            window.setTimeout = (task, delay, ...rest) => delay >= 1000 ? 0 : later(task, delay, ...rest);
+        """)
+        page.route("http://coffee.local/**", serve)
+        page.goto("http://coffee.local/")
+        page.wait_for_function("document.querySelector('#version').textContent === 'v1.0'")
+        flash("v1.1")
+        page.wait_for_timeout(2500)
+        assert page.locator("#version").text_content() == "v1.0"
+        page.evaluate(event)
+        shows(page, "v1.1")
+        context.close()
+
+    # The reload still gets the old page: no loop, a button, and no output commands.
+    flash("v1.0")
+    loads.clear()
+    context = browser.new_context()
+    page = open_page(context)
+    flash("v2.0", page_too=False)
+    page.wait_for_function("!document.querySelector('#stale').hidden", timeout=8000)
+    settle(page)
+    assert loads == ["v1.0", "v1.0"], loads
+    notice = page.locator("#stale").inner_text()
+    assert "Tải lại" in notice and "v2.0" not in notice and "v1.0" not in notice
+    page.get_by_role("link", name="Function Tests", exact=True).click()
+    assert page.locator("#valve-start").is_disabled() and page.locator("#heater-start").is_disabled()
+    assert page.locator("#valve-stop").is_enabled() and page.locator("#heater-stop").is_enabled()
+    page.locator("#heater-stop").click()
+    page.wait_for_timeout(300)
+    assert posts == [("heater", "stop")], posts
+    served["version"] = "v2.0"
+    page.locator("#reload").click()
+    shows(page, "v2.0")
+    context.close()
+
+    # A start pressed before the next poll is checked against the device first.
+    posts.clear()
+    flash("v1.0")
+    context = browser.new_context()
+    page = open_page(context, "#tests")
+    page.wait_for_function("!document.querySelector('#valve-start').disabled")
+    flash("v1.1")
+    page.locator("#valve-start").click()
+    shows(page, "v1.1")
+    assert posts == [], posts
+    context.close()
+
+    # Typing, an active test and an upload each hold the reload back.
+    flash("v1.0")
+    loads.clear()
+    context = browser.new_context()
+    page = open_page(context, "#settings")
+    page.locator("#n-name").fill("half-typ")
+    flash("v1.1")
+    page.wait_for_function("!document.querySelector('#stale').hidden", timeout=8000)
+    settle(page)
+    assert loads == ["v1.0"] and page.locator("#n-name").input_value() == "half-typ"
+    page.locator("#n-name").fill("coffee")
+    page.locator("#n-name").blur()
+    shows(page, "v1.1")
+    context.close()
+
+    flash("v1.0")
+    loads.clear()
+    context = browser.new_context()
+    page = open_page(context, "#tests")
+    state["tests"]["valve_active"] = True
+    flash("v1.1")
+    page.wait_for_function("!document.querySelector('#stale').hidden", timeout=8000)
+    settle(page)
+    assert loads == ["v1.0"] and page.locator("#valve-stop").is_enabled()
+    state["tests"]["valve_active"] = False
+    shows(page, "v1.1")
+    context.close()
+
+    flash("v1.0")
+    loads.clear()
+    context = browser.new_context()
+    page = open_page(context, "#settings")
+    page.get_by_text("Cập nhật từ file .bin", exact=True).click()
+    page.locator("#file").set_input_files(files=[{"name": "esp32-s3.bin",
+                                                 "mimeType": "application/octet-stream", "buffer": b"x" * 64}])
+    page.locator("#upload").click()
+    page.wait_for_timeout(500)
+    flash("v1.1")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    settle(page)
+    assert loads == ["v1.0"] and len(held) == 1, (loads, held)
+    held.pop().fulfill(status=202, json={})
+    shows(page, "v1.1")
+    context.close()
+
+
 def check_home_screen(browser):
     """App metadata, and content clear of the notch and home bar in both orientations."""
     manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -267,6 +638,8 @@ def check_home_screen(browser):
     assert {"192x192", "512x512"} <= {icon["sizes"] for icon in manifest["icons"]}
     assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
     assert (WEB / "favicon.ico").read_bytes().startswith(b"\0\0\1\0")
+    background = manifest["background_color"]
+    assert manifest["theme_color"] == background and f'name="theme-color" content="{background}"' in HTML
     assert 'rel="icon" href="/favicon.ico?v=' in HTML and 'href="/apple-touch-icon.png?v=' in HTML
     for icon in manifest["icons"]:
         path, version = icon["src"].split("?v=")
@@ -280,6 +653,8 @@ def check_home_screen(browser):
     for (width, height), insets in layouts:
         page = browser.new_page(viewport={"width": width, "height": height})
         page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+        page.route("http://coffee.local/*.png?*",
+                   lambda route: serve_icon(route, route.request.url.split(".local", 1)[1]))
         page.route("http://coffee.local/api/**", lambda route: route.fulfill(json=BASE_STATUS))
         page.goto("http://coffee.local/")
         padding = """() => { const s = getComputedStyle(document.querySelector('main'));
@@ -306,6 +681,17 @@ if __name__ == "__main__":
             for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
                 check_names(browser, viewport)
                 print(f"Browser checks passed for board names at {viewport['width']}px")
+            check_terminal_theme(browser)
+            print("Browser checks passed for the terminal theme")
+            for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
+                check_dashboard_privacy(browser, viewport)
+                print(f"Browser checks passed for a shareable Dashboard at {viewport['width']}px")
+            for viewport in [{"width": 360, "height": 800}, {"width": 390, "height": 844},
+                             {"width": 1280, "height": 800}]:
+                check_fixed_header(browser, viewport)
+                print(f"Browser checks passed for a fixed header at {viewport['width']}px")
+            check_stale_page(browser)
+            print("Browser checks passed for pages left open across firmware versions")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
             check_home_screen(browser)

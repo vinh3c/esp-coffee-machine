@@ -5,7 +5,8 @@
 
 namespace name_rules {
 namespace {
-constexpr char marker[] = "__NAME__";
+constexpr char name_marker[] = "__NAME__";
+constexpr char version_marker[] = "__VERSION__";
 constexpr char prefix[] = "espcoffee-name:";
 }
 
@@ -30,15 +31,22 @@ std::string ap_ssid(const std::string &name, const std::string &default_name,
     return (name == default_name ? std::string("CoffeeMachine") : name) + suffix;
 }
 
-std::string fill(const char *text, const std::string &name)
+std::string fill(const char *text, const std::string &name, const std::string &version)
 {
     std::string result;
-    while (const char *found = std::strstr(text, marker)) {
+    result.reserve(std::strlen(text) + 128);
+    while (true) {
+        const char *named = std::strstr(text, name_marker);
+        const char *versioned = std::strstr(text, version_marker);
+        const bool is_version = versioned && (!named || versioned < named);
+        const char *found = is_version ? versioned : named;
+        if (!found) {
+            return result += text;
+        }
         result.append(text, found);
-        result += name;
-        text = found + sizeof(marker) - 1;
+        result += is_version ? version : name;
+        text = found + (is_version ? sizeof(version_marker) : sizeof(name_marker)) - 1;
     }
-    return result += text;
 }
 
 std::string beacon(const std::string &name)

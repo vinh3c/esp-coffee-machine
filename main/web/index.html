@@ -9,112 +9,135 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="__NAME__">
-<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)">
+<meta name="firmware-version" content="__VERSION__">
+<meta name="theme-color" content="#030a05">
 <style>
-:root{color-scheme:light dark;--bg:#f4f1ec;--card:#fff;--text:#241c17;--muted:#6f635a;--line:#ddd4ca;--accent:#8a4b22;--on:#fff;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c18;--text:#f1e9e2;--muted:#b3a59a;--line:#40362f;--accent:#e0a070;--on:#241408;--bad:#ff9b91}}
+:root{color-scheme:dark;--bg:#030a05;--card:#06120a;--text:#c9f7d3;--muted:#6fb585;--line:#14532a;--dim:#0f7a35;--accent:#33ff66;--core1:#b6ffc8;--warn:#ffb02e;--bad:#ff5c6c;--cell:#0e2b18;--scan:repeating-linear-gradient(0deg,rgba(51,255,102,.04) 0 1px,transparent 1px 3px)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
-main{max-width:480px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-h1{font-size:1.5rem;margin:0 0 16px;overflow-wrap:anywhere}h1 small{display:block;font-size:.9rem;font-weight:400;color:var(--muted)}a{color:var(--accent)}
-#name-conflict{border-color:var(--bad);overflow-wrap:anywhere}h2{font-size:1.1rem;margin:0 0 10px}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
-p{margin:0 0 10px}.muted{color:var(--muted);font-size:.9rem}.bad{color:var(--bad)}
-.row{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.row b{text-align:right;overflow-wrap:anywhere}
+html{background:var(--bg)}
+body{margin:0;background:var(--scan),var(--bg);color:var(--text);font:15px/1.5 ui-monospace,Menlo,Consolas,"Cascadia Mono","Roboto Mono","DejaVu Sans Mono",monospace}
+main{max-width:960px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:10px;height:74px;padding-bottom:12px;border-bottom:2px solid var(--dim)}
+#cup{width:60px;height:60px;flex:none;image-rendering:pixelated}
+.title{flex:1;min-width:0}
+h1{font-size:1.3rem;line-height:1.25;margin:0;white-space:nowrap;color:var(--accent);text-shadow:0 0 8px rgba(51,255,102,.45)}
+#board-name::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:4px;vertical-align:-.12em;background:var(--accent);animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#link-state{flex:none;width:16ch;margin-left:auto;text-align:right;white-space:nowrap;font-size:.8rem;color:var(--muted)}#link-state.bad{color:var(--bad)}
+@media(max-width:374px){#cup{width:44px;height:44px}}
+/* The same width with or without a scrollbar, so nothing shifts between tabs. */
+html{overflow-y:scroll;scrollbar-gutter:stable}
+/* Every page is at least a screen tall, so switching tabs never moves the scroll position. */
+#page-dashboard,#page-settings,#page-tests{min-height:100vh;min-height:100dvh;align-content:start}
+#stale p{border:1px solid var(--warn);padding:10px 12px}#stale button{margin:0 3px 14px 0}
+.ru{margin:8px 0 0;color:var(--muted);font-size:.8rem;letter-spacing:.08em}
+a{color:var(--accent)}
+h2{font-size:1rem;margin:0 0 10px;color:var(--accent)}
+h2::before{content:"> "}
+section{background:var(--scan),var(--card);border:1px solid var(--line);padding:14px;margin-bottom:14px;min-width:0}
+#name-conflict{border-color:var(--bad);overflow-wrap:anywhere}
+p{margin:0 0 10px}.muted{color:var(--muted);font-size:.85rem}.bad{color:var(--bad)}.warn{color:var(--warn)}
+p.bad::before,section.bad::before{content:"[!] ";font-weight:700}
+.row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:6px}.row b{margin-left:auto;text-align:right;overflow-wrap:anywhere}
+.row b.warn{color:var(--warn)}
 label{display:block;margin:10px 0 4px}
-input,select,button{font:inherit;width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:8px 12px;background:var(--card);color:var(--text)}
-button{margin-top:12px;cursor:pointer}button.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
-button:disabled{opacity:.5;cursor:default}progress{width:100%;accent-color:var(--accent)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-summary{cursor:pointer;font-weight:600}code{user-select:all}
-nav{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--line)}
-nav a{flex:1;text-align:center;padding:12px 4px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-size:.9rem}
-nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-weight:700}
-.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics section{min-width:0}
-.reading{font-size:1.8rem;font-weight:700;margin:12px 0}.unit{font-size:1rem;color:var(--muted)}
+input,select,button{font:inherit;font-size:16px;width:100%;min-height:44px;border-radius:0;border:2px solid var(--dim);padding:8px 10px;background:#020804;color:var(--text)}
+input,select{caret-color:var(--accent)}
+input::file-selector-button{font:inherit;margin-right:10px;border:1px solid var(--dim);background:#08200f;color:var(--text)}
+input[type=file]{padding:6px}
+button{width:calc(100% - 3px);margin:12px 3px 3px 0;font-weight:700;cursor:pointer;background:#08200f;box-shadow:3px 3px 0 var(--dim);touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+button.main{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.5;cursor:default;box-shadow:none}
+button.live,button.live:disabled{opacity:1;background:var(--warn);border-color:var(--warn);color:#1a0d00}
+:focus-visible{outline:2px solid var(--warn);outline-offset:3px}
+progress{width:100%;height:16px;appearance:none;-webkit-appearance:none;border:0;background:var(--cell)}
+progress::-webkit-progress-bar{background:var(--cell)}
+progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,var(--accent) 0 8px,var(--bg) 8px 10px)}
+progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,var(--accent) 0 8px,var(--bg) 8px 10px)}
+.meter{--fill:var(--accent);height:14px;margin:8px 0 10px;background:repeating-linear-gradient(90deg,var(--fill) 0 8px,transparent 8px 10px) 0/var(--v,0%) 100% no-repeat,repeating-linear-gradient(90deg,var(--cell) 0 8px,transparent 8px 10px)}
+.meter.warn{--fill:var(--warn)}
+summary{cursor:pointer;font-weight:700;color:var(--accent);padding:10px 0;min-height:44px;overflow-wrap:anywhere}code{user-select:all;color:var(--accent);overflow-wrap:anywhere}
+nav{display:flex;gap:4px;margin:8px 0 16px;border-bottom:1px solid var(--line)}
+nav a{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 2px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-size:.85rem}
+nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color:var(--accent);font-weight:700}
+.log{list-style:none;margin:0 0 14px;padding:0;color:var(--muted);overflow-wrap:anywhere}
+.log li::before{content:"> "}
+.log b{font-weight:700;color:var(--accent);white-space:nowrap}
+.log b.note{color:var(--text)}.log b.warn{color:var(--warn)}.log b.bad{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 14px}
+#page-settings,#page-tests{align-items:start}
+.wide{grid-column:1/-1}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
+.panel{min-width:0;border-top:1px dashed var(--line);padding-top:12px;margin-bottom:12px}
+/* Three facts side by side above two equal charts; one column on narrow screens. */
+#system .grid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){#system .grid{grid-template-columns:repeat(6,minmax(0,1fr))}#system .panel{grid-column:span 2}#system .chart-panel{grid-column:span 3;order:1}}
+.hero{border-color:var(--dim)}.hero .reading{font-size:3.2rem;line-height:1.2;text-shadow:0 0 8px rgba(51,255,102,.45)}
+#notices p{border:1px solid var(--dim);padding:10px 12px}#notices p.bad{border-color:var(--bad)}
+.reading{font-size:1.8rem;font-weight:700;margin:6px 0;color:var(--accent)}.unit{font-size:1rem;color:var(--muted)}
 .chart{margin:12px 0 0}
-.chart-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:stretch}
+.chart-grid{display:grid;grid-template-columns:4ch minmax(0,1fr);gap:8px;align-items:stretch}
 .chart-axis,.chart-time{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
 .chart-axis{flex-direction:column;text-align:right;line-height:1}
-.chart-time{margin:3px 0 0 40px}
-.chart canvas{display:block;width:100%;height:72px;border-radius:4px}
+.chart-time{margin:3px 0 0 calc(4ch + 8px)}
+.chart canvas{display:block;width:100%;height:96px}
 .core0{color:var(--accent)}
-.core1{color:#236b73}
-@media(prefers-color-scheme:dark){.core1{color:#77c3cb}}
-.trace{display:inline-block;width:18px;border-top:2px solid;vertical-align:middle;margin-right:4px}
-.core1 .trace{border-top-style:dashed}
+.core1{color:var(--core1)}
+.trace{display:inline-block;width:14px;height:9px;background:currentColor;border:2px solid currentColor;margin-right:5px}
+.core1 .trace{background:none}
 </style>
 </head>
 <body>
 <main>
-<h1><small>Máy cà phê</small><span id="board-name">__NAME__</span></h1>
+<header>
+<img id="cup" alt="" width="60" height="60">
+<div class="title">
+<h1><span id="board-name">Máy cà phê</span></h1>
+</div>
+<span id="link-state">[ đang kết nối ]</span>
+</header>
+<p class="ru" lang="ru" aria-hidden="true">КОФЕ-МАШИНА / 1984</p>
 <nav aria-label="Điều hướng chính">
 <a href="#dashboard" aria-current="page">Dashboard</a>
 <a href="#settings">Settings</a>
 <a href="#tests">Function Tests</a>
 </nav>
-<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại…</p>
-<section id="name-conflict" class="bad" role="alert" hidden></section>
+<div id="stale" role="alert" hidden><p>Trang đã cũ so với máy.</p><button class="main" id="reload">Tải lại</button></div>
+<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại… <a href="#settings">Xem trong Settings</a></p>
 
-<div id="page-dashboard" aria-label="Dashboard">
-<div class="metrics">
-<section>
+<div id="page-dashboard" class="grid" aria-label="Dashboard">
+<div id="notices" class="wide" role="status" hidden></div>
+<section class="wide hero">
+<h2>Shot đang pha</h2>
+<p class="reading">— <span class="unit">giây</span></p>
+<p>Chưa có dữ liệu shot</p>
+<p class="muted">Thời gian và tiến trình pha sẽ hiển thị tại đây khi tích hợp điều khiển pha.</p>
+</section>
+<div class="metrics wide">
+<section class="hero">
 <h2>Nhiệt độ</h2>
 <p class="reading">— <span class="unit">°C</span></p>
 <p class="muted">Chưa tích hợp cảm biến</p>
 </section>
-<section>
+<section class="hero">
 <h2>Áp suất</h2>
 <p class="reading">— <span class="unit">bar</span></p>
 <p class="muted">Chưa tích hợp cảm biến</p>
 </section>
 </div>
-<section>
-<h2>Tải CPU</h2>
-<p id="device-target" class="muted" hidden></p>
-<div class="row">
-<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
-<span id="core1-legend" class="core1" hidden><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
-</div>
-<div class="chart">
-<div class="chart-grid">
-<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="cpu-chart" width="640" height="144" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
-</div>
-<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
-</div>
-</section>
-<section>
-<h2>Heap RAM nội bộ dùng chung</h2>
-<p id="heap-usage">—</p>
-<div class="chart">
-<div class="chart-grid">
-<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="heap-chart" width="640" height="144" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
-</div>
-<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
-</div>
-</section>
-<section>
-<h2>Flash</h2>
-<div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
-<div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
-<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
-<p class="muted">Phần còn lại chỉ tính trong phân vùng firmware đang chạy. Phân vùng OTA còn lại và các vùng dữ liệu được dành riêng.</p>
-</section>
-<section>
+<ul id="log" class="log wide" aria-label="Trạng thái máy"></ul>
+<section class="wide">
 <h2>Gia nhiệt nồi hơi</h2>
 <p>Chưa có điều khiển nhiệt độ tự động. Phép thử tín hiệu SSR nằm trong Function Tests.</p>
 </section>
-<section>
-<h2>Shot đang pha</h2>
-<p>Chưa có dữ liệu shot</p>
-<p class="muted">Thời gian và tiến trình pha sẽ hiển thị tại đây khi tích hợp điều khiển pha.</p>
-</section>
 </div>
 
-<div id="page-settings" aria-label="Settings" hidden>
+<div id="page-settings" class="grid" aria-label="Settings" hidden>
+<section id="name-conflict" class="bad wide" role="alert" hidden></section>
 <section id="connected" hidden>
 <h2>Đã vào Wi-Fi</h2>
 <p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
@@ -186,9 +209,61 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 </form>
 </details>
 </section>
+<section id="system" class="wide">
+<h2>Hệ thống</h2>
+<div class="grid">
+<div class="panel">
+<h3>Thiết bị</h3>
+<div class="row"><span>Tên bo</span><b id="sys-name">—</b></div>
+<div class="row"><span>Địa chỉ</span><b id="sys-host">—</b></div>
+<div class="row"><span>Chip</span><b id="device-target">—</b></div>
+<div class="row"><span>Bản firmware</span><b id="sys-version">—</b></div>
+</div>
+<div class="panel">
+<h3>Mạng</h3>
+<div class="row"><span>Wi-Fi (SSID)</span><b id="sys-ssid">—</b></div>
+<div class="row"><span>Địa chỉ IP</span><b id="sys-ip">—</b></div>
+</div>
+<div class="panel chart-panel">
+<h3>Tải CPU</h3>
+<div class="row">
+<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
+<span id="core1-legend" class="core1" hidden><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
+</div>
+<div class="chart">
+<div class="chart-grid">
+<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+<canvas id="cpu-chart" width="640" height="192" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
+</div>
+<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
+</div>
+<p class="muted">Màu vàng: tải từ 70%.</p>
+</div>
+<div class="panel chart-panel">
+<h3>Heap RAM nội bộ dùng chung</h3>
+<p id="heap-usage">—</p>
+<div id="heap-bar" class="meter" aria-hidden="true"></div>
+<div class="chart">
+<div class="chart-grid">
+<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+<canvas id="heap-chart" width="640" height="192" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
+</div>
+<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
+</div>
+</div>
+<div class="panel">
+<h3>Flash</h3>
+<div id="flash-bar" class="meter" aria-hidden="true"></div>
+<div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
+<div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
+<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
+<p class="muted">Phần còn lại chỉ tính trong phân vùng firmware đang chạy. Phân vùng OTA còn lại và các vùng dữ liệu được dành riêng.</p>
+</div>
+</div>
+</section>
 </div>
 
-<div id="page-tests" aria-label="Function Tests" hidden>
+<div id="page-tests" class="grid" aria-label="Function Tests" hidden>
 <section>
 <h2>Kiểm tra van xả áp</h2>
 <p>Thử riêng van khi đấu dây và setup. Mỗi lần thử cấp lệnh ON trong 2 giây rồi tự trở về OFF.</p>
@@ -204,7 +279,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent);font-w
 <button id="heater-start" class="main" disabled>Thử SSR 2 giây</button>
 <button id="heater-stop" disabled>Dừng / OFF</button>
 </section>
-<p id="test-result" role="status" hidden></p>
+<p id="test-result" class="wide" role="status" hidden></p>
 </div>
 </main>
 <script>
@@ -241,7 +316,13 @@ function navigate() {
     else link.removeAttribute('aria-current');
   }
 }
-window.addEventListener('hashchange', navigate);
+window.addEventListener('hashchange', () => {
+  navigate();
+  // Tabs are only clickable while in view, and then nothing scrolls. After a
+  // back gesture from far down a page, return to the tab bar.
+  const nav = document.querySelector('nav');
+  if (scrollY > nav.offsetTop + nav.offsetHeight) scrollTo(0, nav.offsetTop);
+});
 navigate();
 
 const stored = () => { try { return localStorage.getItem('password') || ''; } catch { return ''; } };
@@ -283,26 +364,60 @@ const telemetryWindow = 60000;
 const telemetryHistory = [];
 const telemetryNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
+// Amber marks high load only; red stays reserved for faults.
+const HIGH_CPU = 70, HIGH_MEMORY = 80, HIGH_FLASH = 90;
+$('cup').src = document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href');
+const theme = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function setMeter(id, percent, high) {
+  $(id).style.setProperty('--v', `${percent ?? 0}%`);
+  $(id).classList.toggle('warn', percent !== null && percent >= high);
+}
+
+function drawGrid(ctx, width, height, rows) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = theme('--cell');
+  for (let row = 0; row <= rows; row++) ctx.fillRect(0, Math.min(height - 2, row * height / rows), width, 2);
+}
+
+// CPU load as piano roll notes: one column per sample, one half per core.
+// Core 0 notes are solid and Core 1 notes hollow, so color is not needed.
+function drawRoll(canvas, now, keys) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { width, height } = canvas;
+  const rows = 12, rowHeight = height / rows, slot = width * 2000 / telemetryWindow;
+  drawGrid(ctx, width, height, rows);
+  let before = null;
+  for (const sample of telemetryHistory) {
+    const right = width * (1 - (now - sample.time) / telemetryWindow);
+    const span = before === null ? slot : Math.max(6, Math.min(slot, width * (sample.time - before) / telemetryWindow));
+    before = sample.time;
+    const note = span / keys.length;
+    keys.forEach((key, core) => {
+      const value = sample[key];
+      if (!Number.isFinite(value)) return;
+      const y = height - (Math.round(value / 100 * (rows - 1)) + 1) * rowHeight;
+      const color = theme(value >= HIGH_CPU ? '--warn' : core ? '--core1' : '--accent');
+      const x = right - span + core * note;
+      if (core) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 2.5, Math.max(2, note - 4), rowHeight - 5);
+      } else {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y + 1, Math.max(3, note - 2), rowHeight - 2);
+      }
+    });
+  }
+}
+
 function drawTelemetry(canvas, now, series) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width, height } = canvas;
-  const colors = getComputedStyle(canvas);
-  ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = colors.getPropertyValue('--line').trim();
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (const y of [3, height / 2, height - 3]) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-  }
-  ctx.stroke();
-  for (const [key, color, dash] of series) {
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 3;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
+  drawGrid(ctx, width, height, 4);
+  for (const [key, high] of series) {
     let previous = null;
     for (const sample of telemetryHistory) {
       const value = sample[key];
@@ -310,16 +425,18 @@ function drawTelemetry(canvas, now, series) {
         previous = null;
         continue;
       }
-      const x = 3 + (width - 6) * (1 - (now - sample.time) / telemetryWindow);
-      const y = 3 + (height - 6) * (1 - value / 100);
-      if (previous !== null && sample.time - previous <= 7000) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-      ctx.fillRect(x - 2, y - 2, 4, 4);
-      previous = sample.time;
+      const x = 5 + (width - 10) * (1 - (now - sample.time) / telemetryWindow);
+      const y = 5 + (height - 10) * (1 - value / 100);
+      ctx.fillStyle = theme(value >= high ? '--warn' : '--accent');
+      // Stepped line, broken when samples are missing.
+      if (previous !== null && sample.time - previous.time <= 7000) {
+        ctx.fillRect(previous.x, previous.y - 2, x - previous.x, 4);
+        ctx.fillRect(x - 2, Math.min(y, previous.y), 4, Math.abs(y - previous.y));
+      }
+      ctx.fillRect(x - 5, y - 5, 10, 10);
+      previous = { time: sample.time, x, y };
     }
-    ctx.stroke();
   }
-  ctx.setLineDash([]);
 }
 
 function recordTelemetry(telemetry) {
@@ -339,6 +456,13 @@ function recordTelemetry(telemetry) {
   $('core0-load').textContent = percent(core0);
   $('core1-load').textContent = percent(core1);
   show('core1-legend', twoCores);
+  for (const [id, value] of [['core0-load', core0], ['core1-load', core1]]) {
+    $(id).classList.toggle('warn', value !== null && value >= HIGH_CPU);
+  }
+  setMeter('heap-bar', heap, HIGH_MEMORY);
+  const image = telemetry?.flash?.image_bytes, free = telemetry?.flash?.slot_remaining_bytes;
+  setMeter('flash-bar', Number.isFinite(image) && Number.isFinite(free) && image + free > 0
+    ? validPercent(100 * image / (image + free)) : null, HIGH_FLASH);
   const flashSize = (bytes, divisor, unit) => Number.isFinite(bytes)
     ? `${telemetryNumber.format(bytes / divisor)} ${unit}` : '—';
   $('flash-chip').textContent = flashSize(telemetry?.flash?.chip_bytes, 1024 * 1024, 'MiB');
@@ -349,13 +473,114 @@ function recordTelemetry(telemetry) {
   while (telemetryHistory.length > 64 || telemetryHistory[0].time < time - telemetryWindow) {
     telemetryHistory.shift();
   }
-  const core0Color = getComputedStyle($('core0-load')).color;
-  const cpuSeries = [['core0', core0Color, []]];
-  if (twoCores) cpuSeries.push(['core1', getComputedStyle($('core1-load')).color, [9, 6]]);
   $('cpu-chart').setAttribute('aria-label', `Tải CPU Core 0${twoCores ? ' và Core 1' : ''} trong 60 giây gần nhất`);
-  drawTelemetry($('cpu-chart'), time, cpuSeries);
-  drawTelemetry($('heap-chart'), time, [['heap', core0Color, []]]);
+  drawRoll($('cpu-chart'), time, twoCores ? ['core0', 'core1'] : ['core0']);
+  drawTelemetry($('heap-chart'), time, [['heap', HIGH_MEMORY]]);
 }
+
+// The log covers the coffee machine only; board and network state are in Settings.
+function renderLog() {
+  const lines = [];
+  const add = (text, tag, kind = '') => lines.push({ text, tag, kind });
+  if (deviceOnline) add('kết nối với máy', 'OK');
+  else add('kết nối với máy', 'MẤT', 'bad');
+  add('cảm biến nhiệt độ', 'CHƯA CÓ', 'note');
+  add('cảm biến áp suất', 'CHƯA CÓ', 'note');
+  add('dữ liệu shot', 'CHƯA CÓ', 'note');
+  const tests = deviceOnline ? status.tests : undefined;
+  for (const [label, output] of [['lệnh van', 'valve'], ['lệnh gia nhiệt', 'heater']]) {
+    const active = tests?.[`${output}_active`];
+    if (tests?.supported === false) add(label, 'KHÔNG CÓ', 'note');
+    else if (active === true) add(label, 'BẬT', 'warn');
+    else if (active === false) add(label, 'TẮT', 'OK');
+    else add(label, 'KHÔNG RÕ', 'note');
+  }
+  $('link-state').textContent = deviceOnline ? '[ đã kết nối ]' : '[ mất kết nối ]';
+  $('link-state').className = deviceOnline ? '' : 'bad';
+  $('log').replaceChildren(...lines.map(({ text, tag, kind }) => {
+    const item = document.createElement('li');
+    const mark = document.createElement('b');
+    mark.className = kind;
+    mark.textContent = `[ ${tag} ]`;
+    item.append(`${text} `, mark);
+    return item;
+  }));
+}
+
+// Dashboard notices stay generic: the details are in Settings.
+function renderNotices() {
+  const notices = [];
+  if (deviceOnline) {
+    if (status.name && (status.hostname !== status.name || status.name_peer)) {
+      notices.push(['Máy có cảnh báo thiết bị.', 'bad']);
+    }
+    if (status.update.state === 'available') notices.push(['Có bản cập nhật mới.', '']);
+    else if (['installing', 'restarting'].includes(status.update.state)) notices.push(['Máy đang cập nhật.', '']);
+  }
+  show('notices', notices.length > 0);
+  const text = notices.map(([message]) => message).join();
+  if ($('notices').dataset.shown === text) return;
+  $('notices').dataset.shown = text;
+  $('notices').replaceChildren(...notices.map(([message, kind]) => {
+    const line = document.createElement('p');
+    line.className = kind;
+    const link = document.createElement('a');
+    link.href = '#settings';
+    link.textContent = 'Xem trong Settings';
+    line.append(`${message} `, link);
+    return line;
+  }));
+}
+
+function renderSystem() {
+  const { wifi } = deviceOnline ? status : { wifi: {} };
+  const set = (id, value) => { $(id).textContent = value || '—'; };
+  set('sys-name', status?.name);
+  set('sys-host', status?.hostname && `http://${status.hostname}.local`);
+  set('device-target', status?.target?.toUpperCase());
+  set('sys-version', status?.version);
+  set('sys-ssid', wifi.ssid);
+  set('sys-ip', wifi.ip);
+}
+
+function renderDevice() {
+  renderLog();
+  renderNotices();
+  renderSystem();
+}
+
+// The firmware that served this page. An open home screen app can outlive it.
+const pageVersion = document.querySelector('meta[name="firmware-version"]').content;
+const isStale = () => Boolean(pageVersion && !pageVersion.startsWith('__')
+  && status?.version && status.version !== pageVersion);
+// Each firmware version reloads the page once; after that the button is left.
+const reloadKey = 'reloadedFor';
+
+function typing() {
+  return $('n-name').value !== (shownName ?? '') || ['ssid', 'wpass', 'p-new'].some(id => $(id).value)
+    || (passwordFilled && $('newpass').value !== status.password) || $('file').files.length > 0
+    || Boolean(document.activeElement?.matches('input, select'));
+}
+
+function renderStale() {
+  const stale = isStale();
+  show('stale', stale);
+  if (!stale || uploading || testPending || typing() || $('n-save').disabled
+      || status.tests?.valve_active || status.tests?.heater_active || status.tests?.pending
+      || ['installing', 'restarting'].includes(status.update.state)) return;
+  try {
+    if (sessionStorage.getItem(reloadKey) === status.version) return;
+    sessionStorage.setItem(reloadKey, status.version);
+    sessionStorage.setItem('reloaded', '1');
+  } catch { return; } // Without storage a loop could not be noticed.
+  location.reload();
+}
+$('reload').onclick = () => location.reload();
+// Keep the outcome of an update visible across the automatic reload.
+try {
+  if (sessionStorage.getItem('reloaded')) note = `Đã tải lại trang theo bản ${pageVersion}.`;
+  sessionStorage.removeItem('reloaded');
+} catch {}
 
 const nameAddress = host => `http://${host}.local/`;
 function link(url) {
@@ -366,7 +591,6 @@ function link(url) {
 function renderName() {
   const { name, hostname, name_peer: peer, wifi } = status;
   if (!name) return;
-  $('board-name').textContent = name;
   document.title = `${name} · Máy cà phê`;
   document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
   // Refill the field only when the stored name changes, not while it is edited.
@@ -387,6 +611,7 @@ function renderName() {
 function render() {
   const { wifi, update } = status;
   renderName();
+  renderDevice();
   if (initialPage) {
     initialPage = false;
     if (!pages.includes(location.hash.slice(1)) && (status.setup || wifi.state === 'unconfigured')) {
@@ -395,8 +620,6 @@ function render() {
   }
   const onTarget = wifi.state === 'connected';
   const target = status.target;
-  show('device-target', Boolean(target));
-  $('device-target').textContent = target?.toUpperCase() ?? '';
   $('file-label').textContent = target ? `File firmware (${target}.bin)` : 'File firmware (.bin)';
   $('version').textContent = status.version;
   $('latest').textContent = update.latest || 'Chưa kiểm tra';
@@ -404,13 +627,19 @@ function render() {
   $('rolled').textContent = `Bản ${update.rolled_back} không chạy ổn định nên máy đã quay về bản cũ.`;
 
   const busy = uploading || ['checking', 'installing', 'restarting'].includes(update.state);
+  const stale = isStale();
   const outputActive = status.tests?.valve_active || status.tests?.heater_active;
   for (const output of ['valve', 'heater']) {
     $(`${output}-state`).textContent = !deviceOnline ? 'Không đọc được · mất kết nối'
       : status.tests?.[`${output}_active`] ? 'ON · đang thử' : 'OFF';
-    $(`${output}-start`).disabled = !deviceOnline || busy || outputActive || testPending
+    $(`${output}-start`).disabled = !deviceOnline || stale || busy || outputActive || testPending
       || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
-    $(`${output}-stop`).disabled = testPending || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
+    const live = deviceOnline && Boolean(status.tests?.[`${output}_active`]);
+    $(`${output}-state`).classList.toggle('warn', live);
+    $(`${output}-start`).classList.toggle('live', live);
+    // Stop stays available from an outdated page too.
+    $(`${output}-stop`).disabled = testPending
+      || (!stale && output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
   }
   const messages = {
     checking: 'Đang kiểm tra…',
@@ -458,12 +687,20 @@ function render() {
   }
 }
 
+async function readStatus() {
+  const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
+  if (!response.ok) throw new Error('status');
+  return response.json();
+}
+
+let pollTimer, polling = false, pollAgain = false;
 async function refresh() {
+  if (polling) { pollAgain = true; return; }
+  polling = true;
+  clearTimeout(pollTimer);
   if (!uploading) {
     try {
-      const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
-      if (!response.ok) throw new Error('status');
-      status = await response.json();
+      status = await readStatus();
       recordTelemetry(status.telemetry);
       deviceOnline = true;
       show('offline', false);
@@ -476,6 +713,7 @@ async function refresh() {
         restartFrom = null;
       }
       render();
+      renderStale();
       if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle'
           && !status.tests?.valve_active && !status.tests?.heater_active && !testPending && location.hash !== '#tests') {
         checked = true;
@@ -489,10 +727,21 @@ async function refresh() {
       $('valve-start').disabled = true;
       $('heater-state').textContent = 'Không đọc được · mất kết nối';
       $('heater-start').disabled = true;
+      for (const output of ['valve', 'heater']) {
+        $(`${output}-state`).classList.remove('warn');
+        $(`${output}-start`).classList.remove('live');
+      }
+      renderDevice();
     }
   }
-  setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
+  polling = false;
+  const delay = pollAgain ? 0 : status?.update.state === 'installing' ? 1000 : 2000;
+  pollAgain = false;
+  pollTimer = setTimeout(refresh, delay);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('pageshow', refresh);
+window.addEventListener('focus', refresh);
 
 function problem(id, error) {
   $(id).hidden = false;
@@ -520,9 +769,14 @@ async function testOutput(output, action) {
   render();
   show('test-result', false);
   try {
+    if (action === 'start') {
+      // Never switch an output on from a page the firmware has moved past.
+      status = await readStatus();
+      if (isStale()) return;
+    }
     await call(`/api/tests/${output}`, { action }, 5000);
     status.tests[`${output}_active`] = action === 'start';
-    $('test-result').className = '';
+    $('test-result').className = 'wide';
     $('test-result').textContent = action === 'start'
       ? 'Đã gửi lệnh ON. Máy tự tắt sau 2 giây, kể cả khi đóng trang hoặc mất Wi-Fi.'
       : 'Đã gửi lệnh OFF.';
@@ -536,6 +790,7 @@ async function testOutput(output, action) {
   } finally {
     testPending = false;
     render();
+    renderStale();
   }
 }
 for (const output of ['valve', 'heater']) {
@@ -630,6 +885,7 @@ $('upload').onclick = () => {
     uploading = false;
     show('bar', false);
     if (request.status === 202) {
+      $('file').value = '';
       if (password) store(password);
       restartFrom = status.version;
       $('u-text').textContent = 'Cài xong. Máy đang khởi động lại…';

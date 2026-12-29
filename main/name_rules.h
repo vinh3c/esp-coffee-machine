@@ -17,8 +17,9 @@ bool is_valid(const std::string &name);
 std::string ap_ssid(const std::string &name, const std::string &default_name,
                     uint8_t mac4, uint8_t mac5);
 
-// Replaces every "__NAME__" in an embedded page. Valid names need no escaping.
-std::string fill(const char *text, const std::string &name);
+// Replaces every "__NAME__" and "__VERSION__" in an embedded page. Valid names and
+// release tags need no escaping.
+std::string fill(const char *text, const std::string &name, const std::string &version = "");
 
 // What coffee machine boards broadcast to find others with the same name.
 std::string beacon(const std::string &name);

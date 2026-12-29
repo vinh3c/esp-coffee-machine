@@ -29,8 +29,8 @@ trong NVS của từng bo, giữ qua OTA, khởi động lại và cả khi gi�
 khởi động lại; tên DHCP trên router đổi ở lần xin địa chỉ sau. Nếu đã đổi tên bo, mã QR Wi-Fi
 in trước đó không còn đúng tên mạng cài đặt.
 
-Bo từ chối tên mà thiết bị khác đang trả lời. Nếu trùng tên xuất hiện sau, trang báo ở đầu mọi
-mục. Thư viện mDNS có thể tự cho một bo tên `coffee-2`; khi đó trang ghi đúng địa chỉ đang
+Bo từ chối tên mà thiết bị khác đang trả lời. Nếu trùng tên xuất hiện sau, Dashboard báo chung
+và Settings ghi chi tiết. Thư viện mDNS có thể tự cho một bo tên `coffee-2`; khi đó trang ghi đúng địa chỉ đang
 dùng, và bo tự lấy lại tên đã đặt khi tên đó không còn ai trả lời. Các bo cà phê còn tìm nhau bằng
 gói UDP broadcast cổng 32107, nên bo giữ được tên cũng báo trùng. Địa chỉ IP luôn dùng được.
 
@@ -50,10 +50,13 @@ uv run --no-project --with segno segno "WIFI:T:WPA;S:CoffeeMachine-XXXX;P:matkha
 
 ## Dashboard, Settings và Function Tests
 
-- **Dashboard** (`/#dashboard`): dành cho nhiệt độ, áp suất và shot đang pha. Hiện chưa tích hợp
-  cảm biến hoặc điều khiển pha nên hiển thị chưa có dữ liệu, không hiển thị số đo giả.
-  Mục **Gia nhiệt nồi hơi** dẫn tới phép thử tín hiệu SSR trong Function Tests.
+- **Dashboard** (`/#dashboard`): chỉ có thông tin pha cà phê (shot, nhiệt độ, áp suất, gia nhiệt,
+  lệnh van và gia nhiệt). Chưa tích hợp cảm biến hoặc điều khiển pha nên hiển thị chưa có dữ liệu,
+  không hiển thị số đo giả. Màn hình này hay được chụp để chia sẻ, nên không hiện tên bo, mã bản,
+  Wi-Fi, IP hay địa chỉ; cảnh báo chỉ ghi chung và dẫn sang Settings. Tiêu đề tab và tên app
+  trên iPhone vẫn là tên bo.
 - **Settings** (`/#settings`): Wi-Fi, mật khẩu trang web, version và cập nhật OTA như trước.
+  Mục **Hệ thống** có tên và địa chỉ bo, chip, mã bản, mạng, CPU, RAM và flash.
   Khi vào mạng cài đặt hoặc chưa cấu hình Wi-Fi, trang tự mở Settings nếu chưa chọn mục khác.
 - **Function Tests** (`/#tests`): kiểm tra từng module khi đấu dây và setup. Hiện có nút
   **Thử van 2 giây** cho van xả áp qua GPIO4 (kích mức thấp) và **Thử SSR 2 giây**
@@ -138,6 +141,11 @@ iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. B�
 sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scripts/render_icons.py`.
 
 ## Cập nhật qua Wi-Fi
+
+Trang đang mở, kể cả app trên màn hình chính iPhone, tự tải lại khi firmware đổi (lên hoặc xuống bản).
+Nếu đang nhập dở, đang thử đầu ra hoặc đang tải file lên thì trang đợi và hiện nút **Tải lại**; trang cũ
+không bật được đầu ra, còn lệnh Dừng vẫn dùng được. App đang chạy bản có từ trước tính năng này phải tắt
+hẳn và mở lại một lần.
 
 - **Từ GitHub Releases:** mục Settings so version đang chạy với `esp32-s3.bin` của release
   mới nhất và chỉ cài khi bấm nút. File phải tải được **không cần đăng nhập**, nên repo
