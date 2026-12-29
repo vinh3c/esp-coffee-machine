@@ -1,6 +1,6 @@
 {
-  "name": "Máy cà phê",
-  "short_name": "Cà phê",
+  "name": "__NAME__ · Máy cà phê",
+  "short_name": "__NAME__",
   "lang": "vi",
   "start_url": "/",
   "display": "standalone",

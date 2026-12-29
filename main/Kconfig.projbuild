@@ -1,7 +1,7 @@
 menu "Device firmware"
 
 config DEVICE_HOSTNAME
-    string "mDNS hostname (without .local)"
+    string "Default board name, used until one is set in Settings"
     default "coffee"
 
 config DEVICE_FIRMWARE_URL

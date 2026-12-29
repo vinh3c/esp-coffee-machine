@@ -1,11 +1,12 @@
 #include "wifi_manager.h"
 #include "board.h"
+#include "device_name.h"
 #include "function_tests.h"
+#include "name_rules.h"
 
 #include "portal_dns.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
 #include <mutex>
 
@@ -19,7 +20,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "mdns.h"
 #include "nvs.h"
 #include "sdkconfig.h"
 
@@ -52,7 +52,8 @@ std::mutex status_mutex;
 Status shared;
 std::string password;  // Generated once; always the access point's password.
 std::string web_secret;  // Guarded by status_mutex.
-std::string ap_ssid;
+std::string ap_ssid;    // Follows the board name each time the AP opens.
+uint8_t ap_mac[6];
 
 // Everything below is owned by the manager task.
 Credentials saved;
@@ -172,6 +173,7 @@ void open_ap()
     if (ap_on) {
         return;
     }
+    ap_ssid = name_rules::ap_ssid(device_name::get(), CONFIG_DEVICE_HOSTNAME, ap_mac[4], ap_mac[5]);
     wifi_config_t config = {};
     std::memcpy(config.ap.ssid, ap_ssid.data(), ap_ssid.size());
     config.ap.ssid_len = ap_ssid.size();
@@ -181,7 +183,10 @@ void open_ap()
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &config));
     ap_on = true;
-    update_status([](Status &s) { s.ap_active = true; });
+    update_status([](Status &s) {
+        s.ap_active = true;
+        s.ap_ssid = ap_ssid;
+    });
     ESP_LOGI(tag, "Setup access point is on. QR text: WIFI:T:WPA;S:%s;P:%s;; page: http://%s/",
              ap_ssid.c_str(), password.c_str(), ap_address);
 }
@@ -322,7 +327,7 @@ void handle(const Message &message)
         if (ap_on) {
             ap_close_at = esp_timer_get_time() + ap_linger;
         }
-        ESP_LOGI(tag, "Connected. Open http://%s.local/ or http://%s/", CONFIG_DEVICE_HOSTNAME, text);
+        ESP_LOGI(tag, "Connected. Open http://%s.local/ or http://%s/", device_name::get().c_str(), text);
         break;
     }
     case Event::submit:
@@ -385,14 +390,6 @@ void manage(void *)
         }
     }
 }
-
-void start_mdns()
-{
-    ESP_ERROR_CHECK(mdns_init());
-    ESP_ERROR_CHECK(mdns_hostname_set(CONFIG_DEVICE_HOSTNAME));
-    ESP_ERROR_CHECK(mdns_instance_name_set("Coffee machine"));
-    ESP_ERROR_CHECK(mdns_service_add(nullptr, "_http", "_tcp", 80, nullptr, 0));
-}
 }
 
 void start()
@@ -400,7 +397,6 @@ void start()
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_t *station = esp_netif_create_default_wifi_sta();
-    ESP_ERROR_CHECK(esp_netif_set_hostname(station, CONFIG_DEVICE_HOSTNAME));
     ap_netif = esp_netif_create_default_wifi_ap();
 
     esp_netif_ip_info_t address = {};
@@ -425,18 +421,13 @@ void start()
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, nullptr));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, nullptr));
-    start_mdns();
+    device_name::start(station);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
 
     load_settings();
-    uint8_t mac[6];
-    ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP));
-    char name[32];
-    std::snprintf(name, sizeof(name), "CoffeeMachine-%02X%02X", mac[4], mac[5]);
-    ap_ssid = name;
+    ESP_ERROR_CHECK(esp_read_mac(ap_mac, ESP_MAC_WIFI_SOFTAP));
     update_status([](Status &s) {
-        s.ap_ssid = ap_ssid;
         s.state = have_saved ? State::connecting : State::unconfigured;
     });
     portal_dns::start(address.ip.addr);

@@ -7,7 +7,8 @@ PSRAM chưa bật.
 ## Wi-Fi và trang web của máy
 
 1. Nạp firmware này **qua USB một lần**, vì bảng phân vùng đã đổi. Các lần sau dùng OTA.
-2. Khi chưa có Wi-Fi, máy phát mạng `CoffeeMachine-XXXX`. Mật khẩu được tạo ngẫu nhiên
+2. Khi chưa có Wi-Fi, máy phát mạng `CoffeeMachine-XXXX` (bo đã đặt tên khác `coffee`
+   thì phát `<tên>-XXXX`). Mật khẩu được tạo ngẫu nhiên
    cho từng bo và in trong log USB, trên dòng `QR text: WIFI:...`.
 3. Vào mạng đó. Nếu trang cài đặt không tự mở, vào `http://10.73.42.1/`. Chọn Wi-Fi
    2.4 GHz và nhập mật khẩu. Mạng chỉ được lưu sau khi kết nối thành công. Tại đây có thể
@@ -18,6 +19,20 @@ PSRAM chưa bật.
 Mật khẩu trang web dùng để cập nhật, đổi cài đặt hoặc chạy Function Tests từ mạng nhà, và đổi được trong **Settings**.
 Ban đầu nó giống mật khẩu gốc của mạng cài đặt. Đổi nó không làm đổi mật khẩu mạng cài đặt, nên
 mã QR vẫn dùng được. Nếu để trống, ai trong mạng nhà cũng nạp được firmware. Trang dùng HTTP không mã hóa, nên chỉ dùng trong mạng tin cậy và không mở cổng ra Internet.
+
+### Tên thiết bị
+
+Mỗi bo có một tên, mặc định là `coffee`, đổi trong **Settings → Tên thiết bị**. Ví dụ bo gắn
+máy pha giữ `coffee`, dev board đặt `coffee-dev` và mở ở `http://coffee-dev.local/`. Tên dùng
+chữ thường không dấu, số và dấu gạch ngang (không ở đầu hay cuối), tối đa 27 ký tự. Tên lưu
+trong NVS của từng bo, giữ qua OTA, khởi động lại và cả khi giữ nút BOOT. Đổi tên không cần
+khởi động lại; tên DHCP trên router đổi ở lần xin địa chỉ sau. Nếu đã đổi tên bo, mã QR Wi-Fi
+in trước đó không còn đúng tên mạng cài đặt.
+
+Bo từ chối tên mà thiết bị khác đang trả lời. Nếu trùng tên xuất hiện sau, trang báo ở đầu mọi
+mục. Thư viện mDNS có thể tự cho một bo tên `coffee-2`; khi đó trang ghi đúng địa chỉ đang
+dùng, và bo tự lấy lại tên đã đặt khi tên đó không còn ai trả lời. Các bo cà phê còn tìm nhau bằng
+gói UDP broadcast cổng 32107, nên bo giữ được tên cũng báo trùng. Địa chỉ IP luôn dùng được.
 
 Tạo ảnh QR để dán lên máy (thay nội dung bằng dòng `WIFI:...` trong log):
 
@@ -116,7 +131,7 @@ Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng b
 
 ### Thêm vào màn hình chính iPhone
 
-Trong Safari, mở `http://coffee.local/`, bấm **Chia sẻ** rồi **Thêm vào MH chính**. Trang mở toàn màn
+Trong Safari, mở `http://<tên>.local/` (mặc định `coffee.local`), bấm **Chia sẻ** rồi **Thêm vào MH chính**. Trang mở toàn màn
 hình như app. Vì bo dùng HTTP nên không có service worker: vẫn cần cùng mạng với máy. App lưu dữ liệu
 riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
 iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Bản SVG ở `assets/icon.svg`:
@@ -129,7 +144,7 @@ sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scri
   private không dùng được cách này. Đổi địa chỉ bằng `CONFIG_DEVICE_FIRMWARE_URL`. Không đặt token vào firmware.
 - **Từ file:** mở mục **Cập nhật từ file .bin** trong Settings.
 - **Từ máy phát triển:** `uv run fw ota` build rồi nạp tới `coffee.local`. Dùng
-  `--host 192.168.1.50` nếu cần IP. Có thể đặt mật khẩu trang web trong biến `FW_DEVICE_PASSWORD`.
+  `--host coffee-dev.local` cho bo tên khác, hoặc `--host 192.168.1.50` nếu cần IP. Có thể đặt mật khẩu trang web trong biến `FW_DEVICE_PASSWORD`.
 
 Version lấy từ tag khi CI build, ví dụ `v1.2`. Bản build tại máy là `0.0.0-dev`, nên luôn thấy release là bản mới hơn.
 Bản mới được giữ lại khi vào được Wi-Fi hoặc có người mở được trang. Nếu lỗi, khởi động lại trước lúc đó,
