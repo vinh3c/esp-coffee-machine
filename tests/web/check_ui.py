@@ -84,14 +84,14 @@ def check(browser, viewport):
     page.goto("http://coffee.local/")
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
     assert page.locator("#page-dashboard").is_visible()
+    assert "Chưa tích hợp cảm biến" in page.locator("#page-dashboard").inner_text()
+    page.get_by_role("link", name="Settings", exact=True).click()
+    page.locator("#page-settings").wait_for()
     assert page.locator("#device-target").inner_text() == "ESP32-S3"
     assert page.locator("#core0-load").inner_text() == "20%"
     assert page.locator("#core1-legend").is_visible()
     assert page.locator("#core1-load").inner_text() == "35%"
     assert "Core 0 và Core 1" in page.locator("#cpu-chart").get_attribute("aria-label")
-    assert "Chưa tích hợp cảm biến" in page.locator("#page-dashboard").inner_text()
-    page.get_by_role("link", name="Settings", exact=True).click()
-    page.locator("#page-settings").wait_for()
     assert not page.locator("#page-dashboard").is_visible()
     assert page.locator("#check").is_visible()
     page.locator("#wifi").evaluate("element => element.open = true")
@@ -167,7 +167,7 @@ def check_single_core(browser):
     """)
     page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
     page.route("http://coffee.local/api/status", lambda route: route.fulfill(json=state))
-    page.goto("http://coffee.local/")
+    page.goto("http://coffee.local/#settings")
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
     assert page.locator("#device-target").inner_text() == "ESP32-C3"
     assert page.locator("#core0-load").inner_text() == "20%"
@@ -176,7 +176,6 @@ def check_single_core(browser):
     assert not page.evaluate("window.hollowNotes")
     assert "128 / 192 KiB" in page.locator("#heap-usage").inner_text()
     assert page.locator("#flash-chip").inner_text() == "8 MiB"
-    page.get_by_role("link", name="Settings", exact=True).click()
     page.get_by_text("Cập nhật từ file .bin", exact=True).click()
     assert page.locator("#file-label").inner_text() == "File firmware (esp32-c3.bin)"
     page.close()
@@ -246,11 +245,16 @@ def check_names(browser, viewport):
         "http://coffee-dev.local/", "http://192.168.1.50/"]
     shot("renamed")
 
-    # mDNS gave this board a suffix: the page shows the address that really answers.
+    # mDNS gave this board a suffix: Settings shows the address that really answers.
     state["hostname"] = "coffee-dev-2"
     page.get_by_role("link", name="Dashboard", exact=True).click()
-    page.wait_for_function("!document.querySelector('#name-conflict').hidden", timeout=5000)
+    page.wait_for_function("!document.querySelector('#notices').hidden", timeout=5000)
+    assert page.locator("#board-name").inner_text() == "Máy cà phê"
+    assert not page.locator("#name-conflict").is_visible()
+    page.locator("#notices a").click()
     banner = page.locator("#name-conflict")
+    banner.wait_for()
+    assert page.locator("#board-name").inner_text() == "coffee-dev"
     assert "Trùng tên “coffee-dev”" in banner.inner_text()
     links = banner.locator("a")
     assert [links.nth(i).get_attribute("href") for i in range(2)] == [
@@ -295,21 +299,27 @@ def check_terminal_theme(browser):
             "texts => texts.every(t => document.querySelector('#log').textContent.includes(t))",
             arg=list(texts), timeout=7000)
 
+    def text_is(selector, value):
+        page.wait_for_function("([s, v]) => document.querySelector(s).textContent === v",
+                               arg=[selector, value], timeout=7000)
+
     page.goto("http://coffee.local/")
+    log_has("lệnh van [ TẮT ]", "lệnh gia nhiệt [ TẮT ]", "cảm biến nhiệt độ [ CHƯA CÓ ]")
     # A count that never advances means the control loop is stuck.
-    log_has("vòng điều khiển 10 ms [ ĐỨNG ]", "lệnh van và gia nhiệt đang tắt [ OK ]")
+    text_is("#loop-state", "ĐỨNG")
+    assert "lỗi điều khiển" in page.locator("#notices").inner_text()
     state["control"].update(cycles=2000, missed_periods=3)
-    log_has("[ LỠ 3 CHU KỲ ]")
+    text_is("#loop-missed", "3")
     assert page.evaluate("getComputedStyle(document.querySelector('#board-name'), '::after').animationName") == "none"
     assert page.locator(".warn:visible").count() == 0
     state["control"]["cycles"] = 3000
     state["tests"]["heater_active"] = True
     state["telemetry"].update(core0_load_percent=95, heap_used_bytes=240 * 1024)
-    log_has("lệnh gia nhiệt đang bật [ ON ]")
+    log_has("lệnh gia nhiệt [ BẬT ]")
     assert "warn" in page.locator("#core0-load").get_attribute("class")
     assert "warn" in page.locator("#heap-bar").get_attribute("class")
     offline = True
-    log_has("kết nối với máy [ MẤT ]", "lệnh van và gia nhiệt [ KHÔNG RÕ ]")
+    log_has("kết nối với máy [ MẤT ]", "lệnh van [ KHÔNG RÕ ]", "lệnh gia nhiệt [ KHÔNG RÕ ]")
     assert page.locator("#link-state").inner_text() == "[ mất kết nối ]"
     assert "OK" not in page.locator("#log").inner_text()
     offline = False
@@ -321,6 +331,79 @@ def check_terminal_theme(browser):
         small = page.evaluate("""() => [...document.querySelectorAll('button, nav a, summary, input, select')]
             .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.outerHTML)""")
         assert not small, small
+    page.close()
+
+
+# Everything a screenshot or screen reader picks up from the page as currently shown.
+VISIBLE_CONTENT = """() => {
+    const found = [], walk = element => {
+        if (getComputedStyle(element).display === 'none') return;
+        for (const name of ['title', 'aria-label', 'alt', 'placeholder', 'href', 'src']) {
+            if (element.hasAttribute(name)) found.push(element.getAttribute(name));
+        }
+        if ('value' in element) found.push(String(element.value));
+        for (const node of element.childNodes) {
+            if (node.nodeType === 3) found.push(node.textContent);
+            else if (node.nodeType === 1) walk(node);
+        }
+    };
+    walk(document.body);
+    return found.join('\\n');
+}"""
+
+
+def check_dashboard_privacy(browser, viewport):
+    """The Dashboard gets shared: no network or board details, in any state."""
+    state = copy.deepcopy(BASE_STATUS)
+    state.update(name="bep-nha-an", hostname="bep-nha-an", version="v9.8.7-gfeedbee")
+    state["wifi"].update(ssid="Nha An 5G", ip="192.168.77.31")
+    state["update"].update(state="available", latest="v9.9.9")
+    secrets = ["bep-nha-an", "Nha An 5G", "192.168.77.", ".local", "v9.8.7", "feedbee", "v9.9.9", "ESP32"]
+    offline = False
+
+    def serve(route):
+        path = route.request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=PAGE.replace("__NAME__", state["name"]))
+        elif serve_icon(route, path):
+            return
+        elif offline:
+            route.abort()
+        else:
+            state["control"]["cycles"] += 200
+            route.fulfill(json=state)
+
+    page = browser.new_page(viewport=viewport)
+    page.route("http://coffee.local/**", serve)
+
+    def assert_private():
+        content = page.evaluate(VISIBLE_CONTENT)
+        assert "Shot đang pha" in content
+        leaked = [secret for secret in secrets if secret.lower() in content.lower()]
+        assert not leaked, (leaked, content)
+
+    page.goto("http://coffee.local/")
+    page.wait_for_function("!document.querySelector('#notices').hidden")
+    assert_private()
+    assert "Có bản cập nhật mới" in page.locator("#notices").inner_text()
+    # The tab title still tells two boards apart.
+    assert page.title() == "bep-nha-an · Máy cà phê"
+    offline = True
+    page.wait_for_function("!document.querySelector('#offline').hidden", timeout=7000)
+    assert_private()
+    offline = False
+    state.update(hostname="bep-nha-an-2", name_peer="192.168.77.99")
+    page.wait_for_function("document.querySelector('#notices').textContent.includes('cảnh báo')", timeout=7000)
+    assert_private()
+    # History recorded on the Dashboard is there when Settings opens.
+    page.wait_for_timeout(4500)
+    page.locator("#notices a").first.click()
+    page.locator("#system").wait_for()
+    assert page.evaluate("telemetryHistory.filter(s => s.core0 !== null).length") >= 4
+    system = page.locator("#system").inner_text()
+    for value in ["bep-nha-an", "http://bep-nha-an-2.local", "Nha An 5G", "192.168.77.31",
+                  "v9.8.7-gfeedbee", "ESP32-S3"]:
+        assert value in system, value
     page.close()
 
 
@@ -377,6 +460,9 @@ if __name__ == "__main__":
                 print(f"Browser checks passed for board names at {viewport['width']}px")
             check_terminal_theme(browser)
             print("Browser checks passed for the terminal theme")
+            for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
+                check_dashboard_privacy(browser, viewport)
+                print(f"Browser checks passed for a shareable Dashboard at {viewport['width']}px")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
             check_home_screen(browser)

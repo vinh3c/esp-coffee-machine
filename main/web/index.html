@@ -65,6 +65,10 @@ nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color
 #page-settings,#page-tests{align-items:start}
 .wide{grid-column:1/-1}
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
+.panel{min-width:0;border-top:1px dashed var(--line);padding-top:12px;margin-bottom:12px}
+.hero{border-color:var(--dim)}.hero .reading{font-size:3.2rem;line-height:1.2;text-shadow:0 0 8px rgba(51,255,102,.45)}
+#notices p{border:1px solid var(--dim);padding:10px 12px}#notices p.bad{border-color:var(--bad)}
 .reading{font-size:1.8rem;font-weight:700;margin:6px 0;color:var(--accent)}.unit{font-size:1rem;color:var(--muted)}
 .chart{margin:12px 0 0}
 .chart-grid{display:grid;grid-template-columns:4ch minmax(0,1fr);gap:8px;align-items:stretch}
@@ -83,8 +87,7 @@ nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color
 <header>
 <img id="cup" alt="" width="60" height="60">
 <div class="title">
-<h1><small>Máy cà phê</small><span id="board-name">__NAME__</span></h1>
-<div id="board-info" class="muted"></div>
+<h1><small id="brand" hidden>Máy cà phê</small><span id="board-name">Máy cà phê</span></h1>
 </div>
 <span id="link-state">[ đang kết nối ]</span>
 </header>
@@ -94,71 +97,37 @@ nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color
 <a href="#settings">Settings</a>
 <a href="#tests">Function Tests</a>
 </nav>
-<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại…</p>
-<section id="name-conflict" class="bad" role="alert" hidden></section>
+<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại… <a href="#settings">Xem trong Settings</a></p>
 
 <div id="page-dashboard" class="grid" aria-label="Dashboard">
-<ul id="log" class="log wide" aria-label="Trạng thái máy"></ul>
+<div id="notices" class="wide" role="status" hidden></div>
+<section class="wide hero">
+<h2>Shot đang pha</h2>
+<p class="reading">— <span class="unit">giây</span></p>
+<p>Chưa có dữ liệu shot</p>
+<p class="muted">Thời gian và tiến trình pha sẽ hiển thị tại đây khi tích hợp điều khiển pha.</p>
+</section>
 <div class="metrics wide">
-<section>
+<section class="hero">
 <h2>Nhiệt độ</h2>
 <p class="reading">— <span class="unit">°C</span></p>
 <p class="muted">Chưa tích hợp cảm biến</p>
 </section>
-<section>
+<section class="hero">
 <h2>Áp suất</h2>
 <p class="reading">— <span class="unit">bar</span></p>
 <p class="muted">Chưa tích hợp cảm biến</p>
 </section>
 </div>
-<section>
-<h2>Tải CPU</h2>
-<p id="device-target" class="muted" hidden></p>
-<div class="row">
-<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
-<span id="core1-legend" class="core1" hidden><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
-</div>
-<div class="chart">
-<div class="chart-grid">
-<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="cpu-chart" width="640" height="192" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
-</div>
-<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
-</div>
-<p class="muted">Màu vàng: tải từ 70%.</p>
-</section>
-<section>
-<h2>Heap RAM nội bộ dùng chung</h2>
-<p id="heap-usage">—</p>
-<div id="heap-bar" class="meter" aria-hidden="true"></div>
-<div class="chart">
-<div class="chart-grid">
-<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="heap-chart" width="640" height="192" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
-</div>
-<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
-</div>
-</section>
-<section>
-<h2>Flash</h2>
-<div id="flash-bar" class="meter" aria-hidden="true"></div>
-<div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
-<div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
-<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
-<p class="muted">Phần còn lại chỉ tính trong phân vùng firmware đang chạy. Phân vùng OTA còn lại và các vùng dữ liệu được dành riêng.</p>
-</section>
-<section>
+<ul id="log" class="log wide" aria-label="Trạng thái máy"></ul>
+<section class="wide">
 <h2>Gia nhiệt nồi hơi</h2>
 <p>Chưa có điều khiển nhiệt độ tự động. Phép thử tín hiệu SSR nằm trong Function Tests.</p>
-</section>
-<section>
-<h2>Shot đang pha</h2>
-<p>Chưa có dữ liệu shot</p>
-<p class="muted">Thời gian và tiến trình pha sẽ hiển thị tại đây khi tích hợp điều khiển pha.</p>
 </section>
 </div>
 
 <div id="page-settings" class="grid" aria-label="Settings" hidden>
+<section id="name-conflict" class="bad wide" role="alert" hidden></section>
 <section id="connected" hidden>
 <h2>Đã vào Wi-Fi</h2>
 <p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
@@ -230,6 +199,65 @@ nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color
 </form>
 </details>
 </section>
+<section id="system" class="wide">
+<h2>Hệ thống</h2>
+<div class="grid">
+<div class="panel">
+<h3>Thiết bị</h3>
+<div class="row"><span>Tên bo</span><b id="sys-name">—</b></div>
+<div class="row"><span>Địa chỉ</span><b id="sys-host">—</b></div>
+<div class="row"><span>Chip</span><b id="device-target">—</b></div>
+<div class="row"><span>Bản firmware</span><b id="sys-version">—</b></div>
+</div>
+<div class="panel">
+<h3>Mạng</h3>
+<div class="row"><span>Wi-Fi (SSID)</span><b id="sys-ssid">—</b></div>
+<div class="row"><span>Địa chỉ IP</span><b id="sys-ip">—</b></div>
+</div>
+<div class="panel">
+<h3>Vòng điều khiển</h3>
+<div class="row"><span>Tình trạng</span><b id="loop-state">—</b></div>
+<div class="row"><span>Chu kỳ danh nghĩa</span><b id="loop-period">—</b></div>
+<div class="row"><span>Số chu kỳ lỡ</span><b id="loop-missed">—</b></div>
+<div class="row"><span>Lần xử lý quá hạn</span><b id="loop-overrun">—</b></div>
+</div>
+<div class="panel">
+<h3>Tải CPU</h3>
+<div class="row">
+<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
+<span id="core1-legend" class="core1" hidden><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
+</div>
+<div class="chart">
+<div class="chart-grid">
+<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+<canvas id="cpu-chart" width="640" height="192" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
+</div>
+<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
+</div>
+<p class="muted">Màu vàng: tải từ 70%.</p>
+</div>
+<div class="panel">
+<h3>Heap RAM nội bộ dùng chung</h3>
+<p id="heap-usage">—</p>
+<div id="heap-bar" class="meter" aria-hidden="true"></div>
+<div class="chart">
+<div class="chart-grid">
+<div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+<canvas id="heap-chart" width="640" height="192" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
+</div>
+<div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
+</div>
+</div>
+<div class="panel">
+<h3>Flash</h3>
+<div id="flash-bar" class="meter" aria-hidden="true"></div>
+<div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
+<div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
+<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
+<p class="muted">Phần còn lại chỉ tính trong phân vùng firmware đang chạy. Phân vùng OTA còn lại và các vùng dữ liệu được dành riêng.</p>
+</div>
+</div>
+</section>
 </div>
 
 <div id="page-tests" class="grid" aria-label="Function Tests" hidden>
@@ -284,6 +312,13 @@ function navigate() {
     if (name === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  renderHeader();
+}
+// Only Settings and Function Tests say which board this is.
+function renderHeader() {
+  const name = location.hash === '#settings' || location.hash === '#tests' ? status?.name : null;
+  $('board-name').textContent = name || 'Máy cà phê';
+  show('brand', Boolean(name));
 }
 window.addEventListener('hashchange', navigate);
 navigate();
@@ -441,36 +476,23 @@ function recordTelemetry(telemetry) {
   drawTelemetry($('heap-chart'), time, [['heap', HIGH_MEMORY]]);
 }
 
-// The log lines only repeat what the last status reply said.
+// The log covers the coffee machine only; board and network state are in Settings.
 let lastCycles = null, loopStalled = false;
 function renderLog() {
   const lines = [];
   const add = (text, tag, kind = '') => lines.push({ text, tag, kind });
-  if (!deviceOnline) {
-    add('kết nối với máy', 'MẤT', 'bad');
-    add('vòng điều khiển', 'KHÔNG RÕ', 'note');
-    add('lệnh van và gia nhiệt', 'KHÔNG RÕ', 'note');
-  } else {
-    const { wifi, control, tests } = status;
-    add('kết nối với máy', 'OK');
-    const [tag, kind] = { connected: ['OK'], connecting: ['ĐANG NỐI', 'note'],
-      disconnected: ['MẤT', 'bad'], unconfigured: ['CHƯA CÀI', 'note'] }[wifi.state] ?? ['KHÔNG RÕ', 'note'];
-    add(wifi.ssid ? `wi-fi ${wifi.ssid}` : 'wi-fi', tag, kind);
-    if (!control) add('vòng điều khiển', 'KHÔNG RÕ', 'note');
-    else {
-      const name = `vòng điều khiển ${telemetryNumber.format(control.period_us / 1000)} ms`;
-      const late = Math.max(control.missed_periods || 0, control.work_deadline_misses || 0);
-      if (loopStalled) add(name, 'ĐỨNG', 'bad');
-      else if (late) add(name, `LỠ ${late} CHU KỲ`, 'note');
-      else add(name, 'OK');
-    }
-    const active = [['van', tests?.valve_active], ['gia nhiệt', tests?.heater_active]];
-    const on = active.filter(([, value]) => value === true).map(([name]) => name);
-    if (on.length) add(`lệnh ${on.join(' và ')} đang bật`, 'ON', 'warn');
-    else if (tests?.supported === false) add('đầu ra thử trên bo này', 'KHÔNG CÓ', 'note');
-    else if (tests?.pending) add('lệnh van và gia nhiệt', 'ĐANG CHỜ', 'note');
-    else if (active.every(([, value]) => value === false)) add('lệnh van và gia nhiệt đang tắt', 'OK');
-    else add('lệnh van và gia nhiệt', 'KHÔNG RÕ', 'note');
+  if (deviceOnline) add('kết nối với máy', 'OK');
+  else add('kết nối với máy', 'MẤT', 'bad');
+  add('cảm biến nhiệt độ', 'CHƯA CÓ', 'note');
+  add('cảm biến áp suất', 'CHƯA CÓ', 'note');
+  add('dữ liệu shot', 'CHƯA CÓ', 'note');
+  const tests = deviceOnline ? status.tests : undefined;
+  for (const [label, output] of [['lệnh van', 'valve'], ['lệnh gia nhiệt', 'heater']]) {
+    const active = tests?.[`${output}_active`];
+    if (tests?.supported === false) add(label, 'KHÔNG CÓ', 'note');
+    else if (active === true) add(label, 'BẬT', 'warn');
+    else if (active === false) add(label, 'TẮT', 'OK');
+    else add(label, 'KHÔNG RÕ', 'note');
   }
   $('link-state').textContent = deviceOnline ? '[ đã kết nối ]' : '[ mất kết nối ]';
   $('link-state').className = deviceOnline ? '' : 'bad';
@@ -484,6 +506,56 @@ function renderLog() {
   }));
 }
 
+// Dashboard notices stay generic: the details are in Settings.
+function renderNotices() {
+  const notices = [];
+  if (deviceOnline) {
+    if (loopStalled) notices.push(['Máy báo lỗi điều khiển.', 'bad']);
+    if (status.name && (status.hostname !== status.name || status.name_peer)) {
+      notices.push(['Máy có cảnh báo thiết bị.', 'bad']);
+    }
+    if (status.update.state === 'available') notices.push(['Có bản cập nhật mới.', '']);
+    else if (['installing', 'restarting'].includes(status.update.state)) notices.push(['Máy đang cập nhật.', '']);
+  }
+  show('notices', notices.length > 0);
+  const text = notices.map(([message]) => message).join();
+  if ($('notices').dataset.shown === text) return;
+  $('notices').dataset.shown = text;
+  $('notices').replaceChildren(...notices.map(([message, kind]) => {
+    const line = document.createElement('p');
+    line.className = kind;
+    const link = document.createElement('a');
+    link.href = '#settings';
+    link.textContent = 'Xem trong Settings';
+    line.append(`${message} `, link);
+    return line;
+  }));
+}
+
+function renderSystem() {
+  const { wifi, control } = deviceOnline ? status : { wifi: {} };
+  const set = (id, value) => { $(id).textContent = value || '—'; };
+  set('sys-name', status?.name);
+  set('sys-host', status?.hostname && `http://${status.hostname}.local`);
+  set('device-target', status?.target?.toUpperCase());
+  set('sys-version', status?.version);
+  set('sys-ssid', wifi.ssid);
+  set('sys-ip', wifi.ip);
+  const late = Math.max(control?.missed_periods || 0, control?.work_deadline_misses || 0);
+  set('loop-state', !control ? 'KHÔNG RÕ' : loopStalled ? 'ĐỨNG' : late ? 'CÓ TRỄ' : 'OK');
+  $('loop-state').className = control && loopStalled ? 'bad' : '';
+  const count = value => Number.isFinite(value) ? telemetryNumber.format(value) : '—';
+  set('loop-period', control && `${count(control.period_us / 1000)} ms`);
+  set('loop-missed', count(control?.missed_periods));
+  set('loop-overrun', count(control?.work_deadline_misses));
+}
+
+function renderDevice() {
+  renderLog();
+  renderNotices();
+  renderSystem();
+}
+
 const nameAddress = host => `http://${host}.local/`;
 function link(url) {
   const a = document.createElement('a');
@@ -493,7 +565,7 @@ function link(url) {
 function renderName() {
   const { name, hostname, name_peer: peer, wifi } = status;
   if (!name) return;
-  $('board-name').textContent = name;
+  renderHeader();
   document.title = `${name} · Máy cà phê`;
   document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
   // Refill the field only when the stored name changes, not while it is edited.
@@ -514,8 +586,7 @@ function renderName() {
 function render() {
   const { wifi, update } = status;
   renderName();
-  renderLog();
-  $('board-info').textContent = [status.target, `bản ${status.version}`].filter(Boolean).join(', ');
+  renderDevice();
   if (initialPage) {
     initialPage = false;
     if (!pages.includes(location.hash.slice(1)) && (status.setup || wifi.state === 'unconfigured')) {
@@ -524,8 +595,6 @@ function render() {
   }
   const onTarget = wifi.state === 'connected';
   const target = status.target;
-  show('device-target', Boolean(target));
-  $('device-target').textContent = target?.toUpperCase() ?? '';
   $('file-label').textContent = target ? `File firmware (${target}.bin)` : 'File firmware (.bin)';
   $('version').textContent = status.version;
   $('latest').textContent = update.latest || 'Chưa kiểm tra';
@@ -629,7 +698,7 @@ async function refresh() {
         $(`${output}-state`).classList.remove('warn');
         $(`${output}-start`).classList.remove('live');
       }
-      renderLog();
+      renderDevice();
     }
   }
   setTimeout(refresh, status?.update.state === 'installing' ? 1000 : 2000);
