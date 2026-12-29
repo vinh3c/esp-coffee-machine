@@ -46,6 +46,9 @@ def check(browser, viewport):
         if path == "/":
             route.fulfill(content_type="text/html", body=HTML)
             return
+        if path.startswith("/favicon.ico?"):
+            route.fulfill(content_type="image/x-icon", body=(WEB / "favicon.ico").read_bytes())
+            return
         if offline:
             route.abort()
             return
@@ -180,6 +183,8 @@ def check_names(browser, viewport):
         path = request.url.split(".local", 1)[1]
         if path == "/":
             route.fulfill(content_type="text/html", body=PAGE.replace("__NAME__", state["name"]))
+        elif path.startswith("/favicon.ico?"):
+            route.fulfill(content_type="image/x-icon", body=(WEB / "favicon.ico").read_bytes())
         elif path == "/api/status":
             route.fulfill(json=state)
         elif path == "/api/name":
@@ -259,8 +264,14 @@ def check_home_screen(browser):
     manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
     assert manifest["short_name"] == "__NAME__" and "__NAME__" in manifest["name"]
+    assert {"192x192", "512x512"} <= {icon["sizes"] for icon in manifest["icons"]}
+    assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
+    assert (WEB / "favicon.ico").read_bytes().startswith(b"\0\0\1\0")
+    assert 'rel="icon" href="/favicon.ico?v=' in HTML and 'href="/apple-touch-icon.png?v=' in HTML
     for icon in manifest["icons"]:
-        data = (WEB / icon["src"].lstrip("/")).read_bytes()
+        path, version = icon["src"].split("?v=")
+        assert version.isdigit()
+        data = (WEB / path.lstrip("/")).read_bytes()
         size = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
         assert data.startswith(b"\x89PNG") and "{}x{}".format(*size) == icon["sizes"]
     layouts = [((390, 844), {"top": 0, "right": 0, "bottom": 34, "left": 0}),

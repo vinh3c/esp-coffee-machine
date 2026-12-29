@@ -134,6 +134,8 @@ Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng b
 Trong Safari, mở `http://<tên>.local/` (mặc định `coffee.local`), bấm **Chia sẻ** rồi **Thêm vào MH chính**. Trang mở toàn màn
 hình như app. Vì bo dùng HTTP nên không có service worker: vẫn cần cùng mạng với máy. App lưu dữ liệu
 riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
+iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Icon vẽ trong `assets/icon.svg`;
+xem `scripts/render_icons.py` để render lại.
 
 ## Cập nhật qua Wi-Fi
 

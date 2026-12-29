@@ -30,6 +30,10 @@ extern const char index_html[] asm("_binary_index_html_start");
 extern const char manifest_json[] asm("_binary_manifest_webmanifest_start");
 extern const char touch_icon_start[] asm("_binary_apple_touch_icon_png_start");
 extern const char touch_icon_end[] asm("_binary_apple_touch_icon_png_end");
+extern const char medium_icon_start[] asm("_binary_icon_192_png_start");
+extern const char medium_icon_end[] asm("_binary_icon_192_png_end");
+extern const char favicon_start[] asm("_binary_favicon_ico_start");
+extern const char favicon_end[] asm("_binary_favicon_ico_end");
 extern const char large_icon_start[] asm("_binary_icon_512_png_start");
 extern const char large_icon_end[] asm("_binary_icon_512_png_end");
 
@@ -204,6 +208,16 @@ esp_err_t get_manifest(httpd_req_t *request)
 esp_err_t get_touch_icon(httpd_req_t *request)
 {
     return send_asset(request, "image/png", touch_icon_start, touch_icon_end - touch_icon_start);
+}
+
+esp_err_t get_medium_icon(httpd_req_t *request)
+{
+    return send_asset(request, "image/png", medium_icon_start, medium_icon_end - medium_icon_start);
+}
+
+esp_err_t get_favicon(httpd_req_t *request)
+{
+    return send_asset(request, "image/x-icon", favicon_start, favicon_end - favicon_start);
 }
 
 esp_err_t get_large_icon(httpd_req_t *request)
@@ -528,7 +542,7 @@ void start()
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.core_id = board::wifi_core;
     config.stack_size = 8192;
-    config.max_uri_handlers = 14;
+    config.max_uri_handlers = 16;
     config.lru_purge_enable = true;
     httpd_handle_t server = nullptr;
     ESP_ERROR_CHECK(httpd_start(&server, &config));
@@ -536,7 +550,9 @@ void start()
         {"/", HTTP_GET, get_page, nullptr},
         {"/manifest.webmanifest", HTTP_GET, get_manifest, nullptr},
         {"/apple-touch-icon.png", HTTP_GET, get_touch_icon, nullptr},
+        {"/icon-192.png", HTTP_GET, get_medium_icon, nullptr},
         {"/icon-512.png", HTTP_GET, get_large_icon, nullptr},
+        {"/favicon.ico", HTTP_GET, get_favicon, nullptr},
         {"/api/status", HTTP_GET, get_status, nullptr},
         {"/api/networks", HTTP_GET, get_networks, nullptr},
         {"/api/wifi", HTTP_POST, post_wifi, nullptr},
