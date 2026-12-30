@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="__NAME__">
 <meta name="firmware-version" content="__VERSION__">
+<meta name="firmware-build" content="__BUILD__">
 <meta name="theme-color" content="#030a05">
 <style>
 :root{color-scheme:dark;--bg:#030a05;--card:#06120a;--text:#c9f7d3;--muted:#6fb585;--line:#14532a;--dim:#0f7a35;--accent:#33ff66;--core1:#b6ffc8;--warn:#ffb02e;--bad:#ff5c6c;--cell:#0e2b18;--scan:repeating-linear-gradient(0deg,rgba(51,255,102,.04) 0 1px,transparent 1px 3px)}
@@ -549,11 +550,15 @@ function renderDevice() {
   renderSystem();
 }
 
-// The firmware that served this page. An open home screen app can outlive it.
-const pageVersion = document.querySelector('meta[name="firmware-version"]').content;
-const isStale = () => Boolean(pageVersion && !pageVersion.startsWith('__')
-  && status?.version && status.version !== pageVersion);
-// Each firmware version reloads the page once; after that the button is left.
+// The firmware that served this page. The browser opens its stored copy at once,
+// so the page can be older than the firmware. Development builds share a version;
+// the build tells them apart. Firmware from before builds were reported has none.
+const pageMeta = name => document.querySelector(`meta[name="${name}"]`).content;
+const pageVersion = pageMeta('firmware-version'), pageBuild = pageMeta('firmware-build');
+const pageName = pageMeta('apple-mobile-web-app-title');
+const isStale = () => Boolean(pageVersion && !pageVersion.startsWith('__') && status?.version
+  && (status.build ? status.build !== pageBuild : status.version !== pageVersion));
+// Each firmware build reloads the page once; after that the button is left.
 const reloadKey = 'reloadedFor';
 
 function typing() {
@@ -562,17 +567,44 @@ function typing() {
     || Boolean(document.activeElement?.matches('input, select'));
 }
 
+// Replaces the browser's stored page, so that the reload shows it at once.
+let storedPage = '', downloading = false;
+async function downloadPage(key) {
+  downloading = true;
+  try {
+    const response = await fetch('/', { cache: 'reload', signal: AbortSignal.timeout?.(15000) });
+    if (!response.ok) throw new Error('page');
+    await response.text();
+    storedPage = key;
+  } catch {
+    show('stale', isStale());
+  }
+  downloading = false;
+  // After a failure the next poll tries again.
+  if (storedPage === key && deviceOnline) renderStale();
+}
+
 function renderStale() {
   const stale = isStale();
-  show('stale', stale);
-  if (!stale || uploading || testPending || typing() || $('n-save').disabled
-      || status.tests?.valve_active || status.tests?.heater_active || status.tests?.pending
-      || ['installing', 'restarting'].includes(status.update.state)) return;
+  if (!stale) show('stale', false);
+  const outputBusy = testPending || status.tests?.valve_active || status.tests?.heater_active || status.tests?.pending;
+  const updating = uploading || ['installing', 'restarting'].includes(status.update.state);
+  const build = status.build ?? status.version;
+  const key = `${build} ${status.name}`;
+  // A new board name also changes the page, but needs no reload.
+  const outdated = stale || Boolean(status.name && status.name !== pageName);
+  // The device answers one request at a time: keep it free for a Stop command.
+  if (outdated && storedPage !== key && !outputBusy && !updating) {
+    if (!downloading) downloadPage(key);
+    return;
+  }
+  if (!stale) return;
+  if (outputBusy || updating || typing() || $('n-save').disabled) { show('stale', true); return; }
   try {
-    if (sessionStorage.getItem(reloadKey) === status.version) return;
-    sessionStorage.setItem(reloadKey, status.version);
+    if (sessionStorage.getItem(reloadKey) === build) { show('stale', true); return; }
+    sessionStorage.setItem(reloadKey, build);
     sessionStorage.setItem('reloaded', '1');
-  } catch { return; } // Without storage a loop could not be noticed.
+  } catch { show('stale', true); return; } // Without storage a loop could not be noticed.
   location.reload();
 }
 $('reload').onclick = () => location.reload();

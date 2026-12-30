@@ -4,8 +4,10 @@ Run: uv run --no-project --with playwright python tests/web/check_ui.py
 Uses installed Microsoft Edge; no browser download is needed on Windows.
 """
 import copy
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import threading
 import time
 
 from playwright.sync_api import sync_playwright
@@ -16,9 +18,9 @@ WEB = ROOT / "main" / "web"
 PAGE = (WEB / "index.html").read_text(encoding="utf-8")
 
 
-def filled(name="coffee", version="0.0.0-dev"):
+def filled(name="coffee", version="0.0.0-dev", build=""):
     """The page as the firmware serves it, with the board name and version filled in."""
-    return PAGE.replace("__NAME__", name).replace("__VERSION__", version)
+    return PAGE.replace("__NAME__", name).replace("__VERSION__", version).replace("__BUILD__", build)
 
 
 HTML = filled()
@@ -482,7 +484,8 @@ def check_stale_page(browser):
         request = route.request
         path = request.url.split(".local", 1)[1]
         if path == "/":
-            loads.append(served["version"])
+            if request.is_navigation_request():  # Not the download before a reload.
+                loads.append(served["version"])
             route.fulfill(content_type="text/html", body=filled(version=served["version"]))
         elif serve_icon(route, path):
             return
@@ -671,6 +674,115 @@ def check_home_screen(browser):
         page.close()
 
 
+def check_stored_page(browser):
+    """With a real HTTP cache: opens without the device, updates in the background, then reloads."""
+    state = copy.deepcopy(BASE_STATUS)
+    state.update(password_required=False, build="aaa")
+    online, page_allowed = threading.Event(), threading.Event()
+    online.set()
+    page_allowed.set()
+    pages = []  # (build, answer) for each request of "/" that reached the device.
+
+    class Device(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # Like the device; browsers ignore ETag in HTTP/1.0.
+
+        def log_message(self, *args):
+            pass
+
+        def answer(self, code, kind, body, **headers):
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            for key, value in headers.items():
+                self.send_header(key.replace("_", "-"), value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            self.answer(200, "application/json", b"{}")
+
+        def do_GET(self):
+            online.wait(20)
+            if self.path == "/":
+                page_allowed.wait(20)
+                build = state["build"]
+                tag = f'"{build}-{state["name"]}"'
+                known = tag in self.headers.get("If-None-Match", "")
+                pages.append((build, 304 if known else 200))
+                body = b"" if known else filled(state["name"], state["version"], build).encode()
+                self.answer(304 if known else 200, "text/html; charset=utf-8", body,
+                            ETag=tag, Cache_Control="private, max-age=31536000")
+            elif self.path == "/api/status":
+                self.answer(200, "application/json", json.dumps(state).encode(), Cache_Control="no-store")
+            else:
+                self.answer(404, "text/plain", b"")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Device)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    context = browser.new_context()
+
+    def open_page():
+        page = context.new_page()
+        page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="commit")
+        return page
+
+    def linked(page):
+        page.wait_for_function("document.querySelector('#link-state')?.textContent === '[ đã kết nối ]'")
+
+    def built(page, build):
+        page.wait_for_function(
+            "b => document.querySelector('meta[name=firmware-build]')?.content === b", arg=build)
+
+    try:
+        page = open_page()
+        linked(page)
+        page.close()
+        assert pages == [("aaa", 200)], pages
+
+        # The device does not answer yet, but the page is already there.
+        online.clear()
+        page = open_page()
+        built(page, "aaa")
+        assert page.locator("#link-state").inner_text() == "[ đang kết nối ]"
+        online.set()
+        linked(page)
+        assert len(pages) == 1, pages
+
+        # Same version, other build: the page stays usable until the new one is stored.
+        page_allowed.clear()
+        state["build"] = "bbb"
+        page.wait_for_timeout(3000)
+        built(page, "aaa")
+        assert page.locator("#stale").is_hidden()
+        page_allowed.set()
+        built(page, "bbb")
+        linked(page)
+        assert pages[1] == ("bbb", 200) and all(answer == 304 for _, answer in pages[2:]), pages
+        page.close()
+
+        # The stored page is now the new one.
+        count = len(pages)
+        page = open_page()
+        built(page, "bbb")
+        linked(page)
+        assert len(pages) == count, pages
+
+        # Renaming refreshes the stored page without a reload.
+        page.evaluate("window.kept = true")
+        state["name"] = state["hostname"] = "bep"
+        page.wait_for_timeout(3500)
+        assert page.evaluate("window.kept") and len(pages) == count + 1, pages
+        page.close()
+        page = open_page()
+        page.wait_for_function("document.title.startsWith('bep')")
+        assert len(pages) == count + 1, pages
+    finally:
+        online.set()
+        page_allowed.set()
+        context.close()
+        server.shutdown()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
@@ -692,6 +804,8 @@ if __name__ == "__main__":
                 print(f"Browser checks passed for a fixed header at {viewport['width']}px")
             check_stale_page(browser)
             print("Browser checks passed for pages left open across firmware versions")
+            check_stored_page(browser)
+            print("Browser checks passed for the stored page and background updates")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
             check_home_screen(browser)
