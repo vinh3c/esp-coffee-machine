@@ -85,6 +85,7 @@ void test_name_uses()
     assert(fill("__NAME__", "a") == "a");
     assert(fill("no marker", "a") == "no marker");
     assert(fill("__VERSION__ __NAME__ __VERSION__", "a", "v1.2") == "v1.2 a v1.2");
+    assert(fill("__BUILD__ __NAME__ __VERSION__", "a", "v1.2", "0ab1") == "0ab1 a v1.2");
 
     const std::string sent = name_rules::beacon("coffee-dev");
     assert(name_rules::parse_beacon(sent.data(), sent.size()) == "coffee-dev");

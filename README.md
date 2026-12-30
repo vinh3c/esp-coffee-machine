@@ -135,14 +135,16 @@ Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng b
 ### Thêm vào màn hình chính iPhone
 
 Trong Safari, mở `http://<tên>.local/` (mặc định `coffee.local`), bấm **Chia sẻ** rồi **Thêm vào MH chính**. Trang mở toàn màn
-hình như app. Vì bo dùng HTTP nên không có service worker: vẫn cần cùng mạng với máy. App lưu dữ liệu
+hình như app. Vì bo dùng HTTP nên không có service worker; thay vào đó trình duyệt lưu sẵn trang trong HTTP cache và
+mở ngay, còn trạng thái máy hiện sau khi kết nối. Vẫn cần cùng mạng với máy. App lưu dữ liệu
 riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
 iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Bản SVG ở `assets/icon.svg`:
 sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scripts/render_icons.py`.
 
 ## Cập nhật qua Wi-Fi
 
-Trang đang mở, kể cả app trên màn hình chính iPhone, tự tải lại khi firmware đổi (lên hoặc xuống bản).
+Trang đang mở, kể cả app trên màn hình chính iPhone, tự tải lại khi firmware đổi (lên hoặc xuống bản):
+trang mới được tải ngầm trước, tải xong mới reload.
 Nếu đang nhập dở, đang thử đầu ra hoặc đang tải file lên thì trang đợi và hiện nút **Tải lại**; trang cũ
 không bật được đầu ra, còn lệnh Dừng vẫn dùng được. App đang chạy bản có từ trước tính năng này phải tắt
 hẳn và mở lại một lần.

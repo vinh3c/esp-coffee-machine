@@ -182,14 +182,26 @@ const char *name(updater::State state)
 
 esp_err_t get_page(httpd_req_t *request)
 {
+    // Browsers open their stored copy without waiting for this board. The page then
+    // compares its build with /api/status, downloads a newer page in the background
+    // and reloads. Every board shares the setup address, so nothing is stored there.
+    const std::string name = device_name::get();
+    const std::string build = esp_app_get_elf_sha256_str();
+    const std::string tag = "\"" + build + "-" + name + "\"";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
-    // A reload after a firmware update must fetch the new page, not a stored copy.
-    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    httpd_resp_set_hdr(request, "Cache-Control",
+                       from_setup_network(request) ? "no-store" : "private, max-age=31536000");
+    httpd_resp_set_hdr(request, "ETag", tag.c_str());
     httpd_resp_set_hdr(request, "X-Frame-Options", "DENY");
-    // The name is in the page itself, so "Add to Home Screen" picks it up. The
-    // version lets an open page notice that the firmware changed under it.
-    const std::string page = name_rules::fill(index_html, device_name::get(),
-                                              esp_app_get_description()->version);
+    char known[96];
+    if (httpd_req_get_hdr_value_str(request, "If-None-Match", known, sizeof(known)) == ESP_OK
+        && std::strstr(known, tag.c_str())) {
+        httpd_resp_set_status(request, "304 Not Modified");
+        return httpd_resp_send(request, nullptr, 0);
+    }
+    // The name is in the page itself, so "Add to Home Screen" picks it up.
+    const std::string page = name_rules::fill(index_html, name,
+                                              esp_app_get_description()->version, build);
     return httpd_resp_sendstr(request, page.c_str());
 }
 
@@ -326,6 +338,7 @@ esp_err_t get_status(httpd_req_t *request)
     Json json(cJSON_CreateObject());
     cJSON *root = json.get();
     cJSON_AddStringToObject(root, "version", esp_app_get_description()->version);
+    cJSON_AddStringToObject(root, "build", esp_app_get_elf_sha256_str());
     cJSON_AddStringToObject(root, "target", esp_app_get_description()->project_name);
     const device_name::Status device = device_name::status();
     cJSON_AddStringToObject(root, "name", device.name.c_str());

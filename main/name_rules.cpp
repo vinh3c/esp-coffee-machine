@@ -5,8 +5,6 @@
 
 namespace name_rules {
 namespace {
-constexpr char name_marker[] = "__NAME__";
-constexpr char version_marker[] = "__VERSION__";
 constexpr char prefix[] = "espcoffee-name:";
 }
 
@@ -31,21 +29,33 @@ std::string ap_ssid(const std::string &name, const std::string &default_name,
     return (name == default_name ? std::string("CoffeeMachine") : name) + suffix;
 }
 
-std::string fill(const char *text, const std::string &name, const std::string &version)
+std::string fill(const char *text, const std::string &name, const std::string &version,
+                 const std::string &build)
 {
+    const struct {
+        const char *marker;
+        const std::string &value;
+    } fields[] = {{"__NAME__", name}, {"__VERSION__", version}, {"__BUILD__", build}};
     std::string result;
     result.reserve(std::strlen(text) + 128);
     while (true) {
-        const char *named = std::strstr(text, name_marker);
-        const char *versioned = std::strstr(text, version_marker);
-        const bool is_version = versioned && (!named || versioned < named);
-        const char *found = is_version ? versioned : named;
+        const char *found = nullptr;
+        const char *next = nullptr;
+        const std::string *value = nullptr;
+        for (const auto &field : fields) {
+            const char *at = std::strstr(text, field.marker);
+            if (at && (!found || at < found)) {
+                found = at;
+                next = at + std::strlen(field.marker);
+                value = &field.value;
+            }
+        }
         if (!found) {
             return result += text;
         }
         result.append(text, found);
-        result += is_version ? version : name;
-        text = found + (is_version ? sizeof(version_marker) : sizeof(name_marker)) - 1;
+        result += *value;
+        text = next;
     }
 }
 
