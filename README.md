@@ -138,6 +138,8 @@ Trong Safari, mở `http://<tên>.local/` (mặc định `coffee.local`), bấm 
 hình như app. Vì bo dùng HTTP nên không có service worker; thay vào đó trình duyệt lưu sẵn trang trong HTTP cache và
 mở ngay, còn trạng thái máy hiện sau khi kết nối. Vẫn cần cùng mạng với máy. App lưu dữ liệu
 riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
+Lúc app khởi động, iOS hiện màn trắng nếu lúc thêm app trang chưa có ảnh khởi động. Trang nay tự vẽ ảnh khung Dashboard
+đúng cỡ màn hình; app đã thêm từ trước phải xóa rồi thêm lại. Bo cũng tắt chế độ ngủ của Wi-Fi để trả lời nhanh hơn.
 iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Bản SVG ở `assets/icon.svg`:
 sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scripts/render_icons.py`.
 
