@@ -46,7 +46,7 @@ function CpuPanel() {
         {twoCores && <CoreLoad core={1} load={percentOf(telemetry.value?.core1_load_percent, 100)} />}
       </div>
       <Chart id="cpu-chart" draw={draw} label={`Tải CPU Core 0${twoCores ? ' và Core 1' : ''} trong 60 giây gần nhất`} />
-      <p className="muted">Màu vàng: tải từ {HIGH_CPU}%.</p>
+      <p className="muted">Màu cam: tải từ {HIGH_CPU}%.</p>
     </div>
   );
 }

@@ -335,7 +335,7 @@ def check_names(browser, viewport):
     page.locator("#n-name").fill("taken")
     page.locator("#n-save").click()
     page.wait_for_function("document.querySelector('#n-result').textContent.includes('192.168.1.60')")
-    assert page.locator("#board-name").inner_text() == "Máy cà phê"
+    assert page.locator("#board-name").text_content() == "Máy cà phê"
     page.locator("#n-name").fill("coffee-dev")
     page.locator("#n-save").click()
     page.wait_for_function("document.querySelector('#sys-name').textContent === 'coffee-dev'")
@@ -350,12 +350,12 @@ def check_names(browser, viewport):
     state["hostname"] = "coffee-dev-2"
     page.get_by_role("link", name="Dashboard", exact=True).click()
     page.wait_for_function("!document.querySelector('#notices').hidden", timeout=5000)
-    assert page.locator("#board-name").inner_text() == "Máy cà phê"
+    assert page.locator("#board-name").text_content() == "Máy cà phê"
     assert not page.locator("#name-conflict").is_visible()
     page.locator("#notices a").click()
     banner = page.locator("#name-conflict")
     banner.wait_for()
-    assert page.locator("#board-name").inner_text() == "Máy cà phê"
+    assert page.locator("#board-name").text_content() == "Máy cà phê"
     assert "Trùng tên “coffee-dev”" in banner.inner_text()
     links = banner.locator("a")
     assert [links.nth(i).get_attribute("href") for i in range(2)] == [
@@ -376,8 +376,8 @@ def check_names(browser, viewport):
     page.close()
 
 
-def check_terminal_theme(browser):
-    """Log lines, load colors and touch targets follow what the API reported."""
+def check_theme(browser):
+    """Machine state, load colors and touch targets follow what the API reported."""
     state = copy.deepcopy(BASE_STATUS)
     offline = False
 
@@ -401,26 +401,26 @@ def check_terminal_theme(browser):
             arg=list(texts), timeout=7000)
 
     page.goto("http://coffee.local/")
-    log_has("lệnh van [ TẮT ]", "lệnh gia nhiệt [ TẮT ]", "cảm biến nhiệt độ [ CHƯA CÓ ]")
+    log_has("Lệnh van TẮT", "Lệnh gia nhiệt TẮT", "Cảm biến nhiệt độ CHƯA CÓ")
     # Control loop diagnostics stay in the API and out of every tab.
     state["control"].update(missed_periods=3, work_deadline_misses=2)
     page.wait_for_timeout(4500)
     everything = page.evaluate("document.querySelector('main').textContent.toLowerCase()")
     for word in ["vòng điều khiển", "lỗi điều khiển", "chu kỳ", "quá hạn"]:
         assert word not in everything, word
-    assert page.evaluate("getComputedStyle(document.querySelector('#board-name'), '::after').animationName") == "none"
+    assert page.evaluate("getComputedStyle(document.querySelector('#splash g')).animationName") == "none"
     assert page.locator(".warn:visible").count() == 0
     state["tests"]["heater_active"] = True
     state["telemetry"].update(core0_load_percent=95, heap_used_bytes=240 * 1024)
-    log_has("lệnh gia nhiệt [ BẬT ]")
+    log_has("Lệnh gia nhiệt BẬT")
     assert "warn" in page.locator("#core0-load").get_attribute("class")
     assert "warn" in page.locator("#heap-bar").get_attribute("class")
     offline = True
-    log_has("kết nối với máy [ MẤT ]", "lệnh van [ KHÔNG RÕ ]", "lệnh gia nhiệt [ KHÔNG RÕ ]")
-    assert page.locator("#link-state").inner_text() == "[ mất kết nối ]"
+    log_has("Kết nối với máy MẤT", "Lệnh van KHÔNG RÕ", "Lệnh gia nhiệt KHÔNG RÕ")
+    assert page.locator("#link-state").inner_text() == "mất kết nối"
     assert "OK" not in page.locator("#log").inner_text()
     offline = False
-    log_has("kết nối với máy [ OK ]")
+    log_has("Kết nối với máy OK")
     for name in ["dashboard", "settings", "tests"]:
         page.evaluate("name => { location.hash = name; }", name)
         page.locator(f"#page-{name}").wait_for()
@@ -543,7 +543,7 @@ def check_fixed_header(browser, viewport):
         const box = e.getBoundingClientRect();
         // The status text changes; its box must not.
         return [box.x, box.y, box.width, box.height].map(v => Math.round(v * 10) / 10);
-    }).concat([[document.querySelector('header').innerText.replace(/\\[.*\\]/, '').trim(), scrollY]])"""
+    }).concat([[document.querySelector('h1').textContent, scrollY]])"""
     boxes = {}
 
     def record(state_name, scroll):
@@ -870,7 +870,7 @@ def check_stored_page(browser):
         return page
 
     def linked(page):
-        page.wait_for_function("document.querySelector('#link-state')?.textContent === '[ đã kết nối ]'")
+        page.wait_for_function("document.querySelector('#link-state')?.textContent === 'đã kết nối'")
 
     def built(page, build):
         page.wait_for_function(
@@ -886,9 +886,11 @@ def check_stored_page(browser):
         online.clear()
         page = open_page()
         built(page, "aaa")
-        assert page.locator("#link-state").inner_text() == "[ đang kết nối ]"
+        assert page.locator("#link-state").inner_text() == "đang kết nối"
+        assert page.locator("#splash").is_visible()
         online.set()
         linked(page)
+        page.locator("#splash").wait_for(state="hidden")
         assert len(pages) == 1, pages
 
         # Same version, other build: the page stays usable until the new one is stored.
@@ -933,8 +935,9 @@ def check_stored_page(browser):
         opened = time.monotonic() - started
         assert opened < 1.5, opened
         print(f"  opened in {opened * 1000:.0f} ms with the board off")
-        page.wait_for_function("document.querySelector('#link-state').textContent === '[ mất kết nối ]'",
+        page.wait_for_function("document.querySelector('#link-state').textContent === 'mất kết nối'",
                                timeout=7000)
+        page.locator("#splash").wait_for(state="hidden")
         page.get_by_role("link", name="Settings", exact=True).click()
         page.locator("#page-settings").wait_for()
         assert len(pages) == asked, pages
@@ -955,8 +958,8 @@ if __name__ == "__main__":
             for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
                 check_names(browser, viewport)
                 print(f"Browser checks passed for board names at {viewport['width']}px")
-            check_terminal_theme(browser)
-            print("Browser checks passed for the terminal theme")
+            check_theme(browser)
+            print("Browser checks passed for the theme")
             for viewport in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
                 check_dashboard_privacy(browser, viewport)
                 print(f"Browser checks passed for a shareable Dashboard at {viewport['width']}px")

@@ -70,16 +70,16 @@ function MachineLog() {
     <ul id="log" className="log wide" aria-label="Trạng thái máy">
       {online.value !== null && (
         <>
-          <li>kết nối với máy {online.value ? <Tag text="OK" /> : <Tag kind="bad" text="MẤT" />}</li>
-          <li>cảm biến nhiệt độ <Tag kind="note" text="CHƯA CÓ" /></li>
-          <li>cảm biến áp suất <Tag kind="note" text="CHƯA CÓ" /></li>
-          <li>dữ liệu shot <Tag kind="note" text="CHƯA CÓ" /></li>
-          <li>lệnh van {output(tests?.valve_active)}</li>
-          <li>lệnh gia nhiệt {output(tests?.heater_active)}</li>
+          <li><span>Kết nối với máy</span> {online.value ? <Tag text="OK" /> : <Tag kind="bad" text="MẤT" />}</li>
+          <li><span>Cảm biến nhiệt độ</span> <Tag kind="note" text="CHƯA CÓ" /></li>
+          <li><span>Cảm biến áp suất</span> <Tag kind="note" text="CHƯA CÓ" /></li>
+          <li><span>Dữ liệu shot</span> <Tag kind="note" text="CHƯA CÓ" /></li>
+          <li><span>Lệnh van</span> {output(tests?.valve_active)}</li>
+          <li><span>Lệnh gia nhiệt</span> {output(tests?.heater_active)}</li>
         </>
       )}
     </ul>
   );
 }
 
-const Tag = ({ text, kind }: { text: string; kind?: 'note' | 'warn' | 'bad' }) => <b className={kind}>{`[ ${text} ]`}</b>;
+const Tag = ({ text, kind }: { text: string; kind?: 'note' | 'warn' | 'bad' }) => <b className={kind}>{text}</b>;

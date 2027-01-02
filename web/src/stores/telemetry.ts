@@ -5,7 +5,7 @@ import { status } from './device';
 
 export const WINDOW_MS = 60000;
 
-// Amber marks high load only; red stays reserved for faults.
+// Orange marks high load only; red stays reserved for faults.
 export const HIGH_CPU = 70;
 export const HIGH_MEMORY = 80;
 export const HIGH_FLASH = 90;
