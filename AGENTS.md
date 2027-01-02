@@ -10,6 +10,9 @@
 - `main/app_main.cpp` is the app; `main/CMakeLists.txt` lists dependencies.
   `sdkconfig.defaults` holds generic defaults. `targets.json` is shared by CLI/CI;
   the configured default is ESP32-S3, 4 MB flash, USB Serial/JTAG console.
+- `main/web/` is the page: Vue 3 from `vendor/`, without Node, a bundler or a CDN, because Wi-Fi
+  setup has no Internet. `scripts/build_web.py` joins it at build time. Keep all requests in `api.js`
+  and run `tests/web/check_ui.py` after changes.
 - `scripts/project.py` handles SDK bootstrap, build/menuconfig, serial and flash.
   The SDK is in `.tools/sdk` or `ESP_SDK_ROOT`; do not depend on sibling projects.
   Use the base Python interpreter to create the SDK venv, not a nested project venv.

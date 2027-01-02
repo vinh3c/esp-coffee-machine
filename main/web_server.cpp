@@ -27,6 +27,8 @@
 #include "sdkconfig.h"
 
 extern const char index_html[] asm("_binary_index_html_start");
+extern const char vue_start[] asm("_binary_vue_js_gz_start");
+extern const char vue_end[] asm("_binary_vue_js_gz_end");
 extern const char manifest_json[] asm("_binary_manifest_webmanifest_start");
 extern const char touch_icon_start[] asm("_binary_apple_touch_icon_png_start");
 extern const char touch_icon_end[] asm("_binary_apple_touch_icon_png_end");
@@ -211,6 +213,15 @@ esp_err_t send_asset(httpd_req_t *request, const char *type, const char *data, s
     httpd_resp_set_type(request, type);
     httpd_resp_set_hdr(request, "Cache-Control", "public, max-age=86400");
     return httpd_resp_send(request, data, length);
+}
+
+esp_err_t get_vue(httpd_req_t *request)
+{
+    // The page asks for it with the version in the address, so it never changes.
+    httpd_resp_set_type(request, "text/javascript; charset=utf-8");
+    httpd_resp_set_hdr(request, "Content-Encoding", "gzip");
+    httpd_resp_set_hdr(request, "Cache-Control", "public, max-age=31536000, immutable");
+    return httpd_resp_send(request, vue_start, vue_end - vue_start);
 }
 
 esp_err_t get_manifest(httpd_req_t *request)
@@ -559,12 +570,13 @@ void start()
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.core_id = board::wifi_core;
     config.stack_size = 8192;
-    config.max_uri_handlers = 16;
+    config.max_uri_handlers = 20;
     config.lru_purge_enable = true;
     httpd_handle_t server = nullptr;
     ESP_ERROR_CHECK(httpd_start(&server, &config));
     const httpd_uri_t routes[] = {
         {"/", HTTP_GET, get_page, nullptr},
+        {"/vue.js", HTTP_GET, get_vue, nullptr},
         {"/manifest.webmanifest", HTTP_GET, get_manifest, nullptr},
         {"/apple-touch-icon.png", HTTP_GET, get_touch_icon, nullptr},
         {"/icon-192.png", HTTP_GET, get_medium_icon, nullptr},

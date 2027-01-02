@@ -272,6 +272,22 @@ Trên máy mới hoặc khi thiếu công cụ cho S3, chạy `uv run fw bootstr
 - Chạy `uv run fw test` để kiểm tra CLI và các hàm điều khiển van.
 - Firmware nằm trong `build/esp32-s3/native-<platform>-<architecture>/`. CI đóng gói firmware với tên `esp32-s3`.
 
+### Trang web
+
+Trang dùng Vue 3 chạy thẳng trên trình duyệt, không cần Node hay bundler. Mã nguồn ở `main/web/`:
+
+| File | Nội dung |
+|---|---|
+| `index.html` | Template Vue và khung hiện ra trước khi Vue chạy |
+| `app.js` | Dữ liệu, trạng thái suy ra và các thao tác |
+| `api.js` | Mọi lệnh gọi tới bo |
+| `charts.js`, `startup-image.js` | Biểu đồ và ảnh khởi động trên iPhone |
+| `style.css` | Giao diện |
+| `vendor/` | Vue, để trên bo vì lúc cài Wi-Fi không có Internet |
+
+Khi build firmware, `scripts/build_web.py` đưa CSS và JS vào trong trang, còn Vue nén thành file riêng để trình duyệt giữ lâu.
+Test giao diện: `uv run --no-project --with playwright python tests/web/check_ui.py`.
+
 ## Tải và nạp firmware từ tag
 
 Khi một tag được đẩy lên GitHub, workflow **Native firmware** chạy unit test rồi

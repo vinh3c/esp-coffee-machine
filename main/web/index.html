@@ -12,106 +12,31 @@
 <meta name="firmware-version" content="__VERSION__">
 <meta name="firmware-build" content="__BUILD__">
 <meta name="theme-color" content="#030a05">
-<style>
-:root{color-scheme:dark;--bg:#030a05;--card:#06120a;--text:#c9f7d3;--muted:#6fb585;--line:#14532a;--dim:#0f7a35;--accent:#33ff66;--core1:#b6ffc8;--warn:#ffb02e;--bad:#ff5c6c;--cell:#0e2b18;--scan:repeating-linear-gradient(0deg,rgba(51,255,102,.04) 0 1px,transparent 1px 3px)}
-*{box-sizing:border-box}[hidden]{display:none!important}
-html{background:var(--bg)}
-body{margin:0;background:var(--scan),var(--bg);color:var(--text);font:15px/1.5 ui-monospace,Menlo,Consolas,"Cascadia Mono","Roboto Mono","DejaVu Sans Mono",monospace}
-main{max-width:960px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-header{display:flex;align-items:center;gap:10px;height:74px;padding-bottom:12px;border-bottom:2px solid var(--dim)}
-#cup{width:60px;height:60px;flex:none;image-rendering:pixelated}
-.title{flex:1;min-width:0}
-h1{font-size:1.3rem;line-height:1.25;margin:0;white-space:nowrap;color:var(--accent);text-shadow:0 0 8px rgba(51,255,102,.45)}
-#board-name::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:4px;vertical-align:-.12em;background:var(--accent);animation:blink 1.1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#link-state{flex:none;width:16ch;margin-left:auto;text-align:right;white-space:nowrap;font-size:.8rem;color:var(--muted)}#link-state.bad{color:var(--bad)}
-@media(max-width:374px){#cup{width:44px;height:44px}}
-/* The same width with or without a scrollbar, so nothing shifts between tabs. */
-html{overflow-y:scroll;scrollbar-gutter:stable}
-/* Every page is at least a screen tall, so switching tabs never moves the scroll position. */
-#page-dashboard,#page-settings,#page-tests{min-height:100vh;min-height:100dvh;align-content:start}
-#stale p{border:1px solid var(--warn);padding:10px 12px}#stale button{margin:0 3px 14px 0}
-.ru{margin:8px 0 0;color:var(--muted);font-size:.8rem;letter-spacing:.08em}
-a{color:var(--accent)}
-h2{font-size:1rem;margin:0 0 10px;color:var(--accent)}
-h2::before{content:"> "}
-section{background:var(--scan),var(--card);border:1px solid var(--line);padding:14px;margin-bottom:14px;min-width:0}
-#name-conflict{border-color:var(--bad);overflow-wrap:anywhere}
-p{margin:0 0 10px}.muted{color:var(--muted);font-size:.85rem}.bad{color:var(--bad)}.warn{color:var(--warn)}
-p.bad::before,section.bad::before{content:"[!] ";font-weight:700}
-.row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:6px}.row b{margin-left:auto;text-align:right;overflow-wrap:anywhere}
-.row b.warn{color:var(--warn)}
-label{display:block;margin:10px 0 4px}
-input,select,button{font:inherit;font-size:16px;width:100%;min-height:44px;border-radius:0;border:2px solid var(--dim);padding:8px 10px;background:#020804;color:var(--text)}
-input,select{caret-color:var(--accent)}
-input::file-selector-button{font:inherit;margin-right:10px;border:1px solid var(--dim);background:#08200f;color:var(--text)}
-input[type=file]{padding:6px}
-button{width:calc(100% - 3px);margin:12px 3px 3px 0;font-weight:700;cursor:pointer;background:#08200f;box-shadow:3px 3px 0 var(--dim);touch-action:manipulation}
-button:hover:not(:disabled){border-color:var(--accent)}
-button:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
-button.main{border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.5;cursor:default;box-shadow:none}
-button.live,button.live:disabled{opacity:1;background:var(--warn);border-color:var(--warn);color:#1a0d00}
-:focus-visible{outline:2px solid var(--warn);outline-offset:3px}
-progress{width:100%;height:16px;appearance:none;-webkit-appearance:none;border:0;background:var(--cell)}
-progress::-webkit-progress-bar{background:var(--cell)}
-progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,var(--accent) 0 8px,var(--bg) 8px 10px)}
-progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,var(--accent) 0 8px,var(--bg) 8px 10px)}
-.meter{--fill:var(--accent);height:14px;margin:8px 0 10px;background:repeating-linear-gradient(90deg,var(--fill) 0 8px,transparent 8px 10px) 0/var(--v,0%) 100% no-repeat,repeating-linear-gradient(90deg,var(--cell) 0 8px,transparent 8px 10px)}
-.meter.warn{--fill:var(--warn)}
-summary{cursor:pointer;font-weight:700;color:var(--accent);padding:10px 0;min-height:44px;overflow-wrap:anywhere}code{user-select:all;color:var(--accent);overflow-wrap:anywhere}
-nav{display:flex;gap:4px;margin:8px 0 16px;border-bottom:1px solid var(--line)}
-nav a{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 2px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-size:.85rem}
-nav a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color:var(--accent);font-weight:700}
-.log{list-style:none;margin:0 0 14px;padding:0;color:var(--muted);overflow-wrap:anywhere}
-.log li::before{content:"> "}
-.log b{font-weight:700;color:var(--accent);white-space:nowrap}
-.log b.note{color:var(--text)}.log b.warn{color:var(--warn)}.log b.bad{color:var(--bad)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 14px}
-#page-settings,#page-tests{align-items:start}
-.wide{grid-column:1/-1}
-.metrics{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
-.panel{min-width:0;border-top:1px dashed var(--line);padding-top:12px;margin-bottom:12px}
-/* Three facts side by side above two equal charts; one column on narrow screens. */
-#system .grid{grid-template-columns:minmax(0,1fr)}
-@media(min-width:860px){#system .grid{grid-template-columns:repeat(6,minmax(0,1fr))}#system .panel{grid-column:span 2}#system .chart-panel{grid-column:span 3;order:1}}
-.hero{border-color:var(--dim)}.hero .reading{font-size:3.2rem;line-height:1.2;text-shadow:0 0 8px rgba(51,255,102,.45)}
-#notices p{border:1px solid var(--dim);padding:10px 12px}#notices p.bad{border-color:var(--bad)}
-.reading{font-size:1.8rem;font-weight:700;margin:6px 0;color:var(--accent)}.unit{font-size:1rem;color:var(--muted)}
-.chart{margin:12px 0 0}
-.chart-grid{display:grid;grid-template-columns:4ch minmax(0,1fr);gap:8px;align-items:stretch}
-.chart-axis,.chart-time{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
-.chart-axis{flex-direction:column;text-align:right;line-height:1}
-.chart-time{margin:3px 0 0 calc(4ch + 8px)}
-.chart canvas{display:block;width:100%;height:96px}
-.core0{color:var(--accent)}
-.core1{color:var(--core1)}
-.trace{display:inline-block;width:14px;height:9px;background:currentColor;border:2px solid currentColor;margin-right:5px}
-.core1 .trace{background:none}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<!-- A Vue template. Until Vue runs, the parts without v-cloak are already on screen. -->
+<main id="app">
 <header>
-<img id="cup" alt="" width="60" height="60">
+<img id="cup" src="/apple-touch-icon.png?v=2" alt="" width="60" height="60">
 <div class="title">
 <h1><span id="board-name">Máy cà phê</span></h1>
 </div>
-<span id="link-state">[ đang kết nối ]</span>
+<span id="link-state" :class="{ bad: online === false }" v-text="linkState"></span>
 </header>
 <p class="ru" lang="ru" aria-hidden="true">КОФЕ-МАШИНА / 1984</p>
-<nav aria-label="Điều hướng chính">
-<a href="#dashboard" aria-current="page">Dashboard</a>
-<a href="#settings">Settings</a>
-<a href="#tests">Function Tests</a>
+<nav aria-label="Điều hướng chính" v-cloak>
+<a href="#dashboard" :aria-current="tab === 'dashboard' ? 'page' : null">Dashboard</a>
+<a href="#settings" :aria-current="tab === 'settings' ? 'page' : null">Settings</a>
+<a href="#tests" :aria-current="tab === 'tests' ? 'page' : null">Function Tests</a>
 </nav>
-<div id="stale" role="alert" hidden><p>Trang đã cũ so với máy.</p><button class="main" id="reload">Tải lại</button></div>
-<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại… <a href="#settings">Xem trong Settings</a></p>
+<div id="stale" role="alert" v-cloak :hidden="!staleShown"><p>Trang đã cũ so với máy.</p><button class="main" id="reload" @click="reload">Tải lại</button></div>
+<p id="offline" class="bad" role="status" v-cloak :hidden="!offlineShown">Mất kết nối với máy. Đang thử lại… <a href="#settings">Xem trong Settings</a></p>
 
-<div id="page-dashboard" class="grid" aria-label="Dashboard">
-<div id="notices" class="wide" role="status" hidden></div>
+<div id="page-dashboard" class="grid" aria-label="Dashboard" :hidden="tab !== 'dashboard'">
+<div id="notices" class="wide" role="status" v-cloak :hidden="!notices.length">
+<p v-for="notice in notices" :key="notice.text" :class="{ bad: notice.bad }">{{ notice.text }} <a href="#settings">Xem trong Settings</a></p>
+</div>
 <section class="wide hero">
 <h2>Shot đang pha</h2>
 <p class="reading">— <span class="unit">giây</span></p>
@@ -130,83 +55,87 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 <p class="muted">Chưa tích hợp cảm biến</p>
 </section>
 </div>
-<ul id="log" class="log wide" aria-label="Trạng thái máy"></ul>
+<ul id="log" class="log wide" aria-label="Trạng thái máy" v-cloak>
+<li v-for="line in log" :key="line.text">{{ line.text }} <b :class="line.kind">[ {{ line.tag }} ]</b></li>
+</ul>
 <section class="wide">
 <h2>Gia nhiệt nồi hơi</h2>
 <p>Chưa có điều khiển nhiệt độ tự động. Phép thử tín hiệu SSR nằm trong Function Tests.</p>
 </section>
 </div>
 
-<div id="page-settings" class="grid" aria-label="Settings" hidden>
-<section id="name-conflict" class="bad wide" role="alert" hidden></section>
-<section id="connected" hidden>
+<div id="page-settings" class="grid" aria-label="Settings" v-cloak :hidden="tab !== 'settings'">
+<section id="name-conflict" class="bad wide" role="alert" :hidden="!nameConflict"><template v-if="nameConflict">{{ nameConflict.text }}<template v-for="part in nameConflict.links" :key="part.url">{{ part.before }}<a :href="part.url">{{ part.url }}</a></template>{{ nameConflict.after }}</template></section>
+<section id="connected" :hidden="!setup || !wifiConnected">
 <h2>Đã vào Wi-Fi</h2>
-<p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid"></b>.</p>
-<div class="row"><span>Địa chỉ</span><b><code id="c-host"></code></b></div>
-<div class="row"><span>Hoặc IP</span><b><code id="c-ip"></code></b></div>
-<div class="row"><span>Mật khẩu trang web</span><b><code id="c-pass"></code></b></div>
+<p>Lưu lại địa chỉ và mật khẩu, rồi nối điện thoại về Wi-Fi <b id="c-ssid">{{ wifi.ssid }}</b>.</p>
+<div class="row"><span>Địa chỉ</span><b><code id="c-host">{{ hostUrl }}</code></b></div>
+<div class="row"><span>Hoặc IP</span><b><code id="c-ip">http://{{ wifi.ip }}</code></b></div>
+<div class="row"><span>Mật khẩu trang web</span><b><code id="c-pass">{{ status?.password || 'không dùng' }}</code></b></div>
 <p class="muted">Mạng cài đặt sẽ tự tắt sau khoảng 3 phút.</p>
 </section>
 
 <section>
 <h2>Tên thiết bị</h2>
-<form id="n-form">
+<form id="n-form" @submit.prevent="saveName">
 <label for="n-name">Tên trong mạng (mở máy bằng tên.local)</label>
-<input id="n-name" maxlength="27" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="n-help" required>
+<input id="n-name" v-model="nameField" maxlength="27" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="n-help" required>
 <p id="n-help" class="muted">Chữ thường không dấu, số và dấu gạch ngang; không bắt đầu hay kết thúc bằng gạch ngang; tối đa 27 ký tự.</p>
-<button class="main" id="n-save">Lưu tên</button>
-<p id="n-result" role="status" hidden></p>
+<button class="main" id="n-save" :disabled="savingName">Lưu tên</button>
+<p id="n-result" role="status" :hidden="!nameResult" :class="{ bad: nameResult?.bad }"><template v-if="nameResult">{{ nameResult.text }}<template v-for="part in nameResult.links" :key="part.url">{{ part.before }}<a :href="part.url">{{ part.url }}</a></template></template></p>
 </form>
 </section>
 
 <section>
 <h2>Firmware</h2>
-<div class="row"><span>Đang chạy</span><b id="version">…</b></div>
-<div class="row"><span>Bản mới nhất</span><b id="latest">Chưa kiểm tra</b></div>
-<p id="rolled" class="bad" hidden></p>
-<p id="u-text" role="status"></p>
-<progress id="bar" max="100" value="0" aria-label="Tiến độ cập nhật" hidden></progress>
-<button id="install" class="main" hidden></button>
-<button id="check">Kiểm tra bản mới</button>
+<div class="row"><span>Đang chạy</span><b id="version">{{ status?.version ?? '…' }}</b></div>
+<div class="row"><span>Bản mới nhất</span><b id="latest">{{ update.latest || 'Chưa kiểm tra' }}</b></div>
+<p id="rolled" class="bad" :hidden="!update.rolled_back">Bản {{ update.rolled_back }} không chạy ổn định nên máy đã quay về bản cũ.</p>
+<p id="u-text" role="status" :class="{ bad: updateMessage.bad }">{{ updateMessage.text }}</p>
+<progress id="bar" max="100" :value="uploading ? uploadProgress : update.progress" aria-label="Tiến độ cập nhật" :hidden="!uploading &amp;&amp; update.state !== 'installing'"></progress>
+<button id="install" class="main" :hidden="update.state !== 'available' || uploading" :disabled="occupied" @click="install">Cập nhật lên {{ update.latest }}</button>
+<button id="check" :disabled="occupied || !wifiConnected" @click="checkUpdate">Kiểm tra bản mới</button>
 <details style="margin-top:14px">
 <summary>Cập nhật từ file .bin</summary>
-<label id="file-label" for="file">File firmware (.bin)</label>
-<input id="file" type="file" accept=".bin">
-<button id="upload">Tải lên và cài</button>
+<label id="file-label" for="file">File firmware ({{ status?.target }}.bin)</label>
+<input id="file" ref="file" type="file" accept=".bin">
+<button id="upload" :disabled="occupied" @click="upload">Tải lên và cài</button>
 </details>
 </section>
 
 <section>
-<details id="wifi">
-<summary>Wi-Fi: <span id="w-text">…</span></summary>
-<p id="w-error" class="bad" role="alert" hidden></p>
-<form id="w-form">
+<details id="wifi" :open="wifiOpen" @toggle="wifiOpen = $event.target.open">
+<summary>Wi-Fi: <span id="w-text">{{ wifiText }}</span></summary>
+<p id="w-error" class="bad" role="alert" :hidden="!wifiProblem">{{ wifiProblem }}</p>
+<form id="w-form" @submit.prevent="connect">
 <label for="ssid">Tên mạng (2.4 GHz)</label>
-<input id="ssid" list="networks" maxlength="32" autocomplete="off" autocapitalize="none" required>
-<datalist id="networks"></datalist>
-<select id="pick" aria-label="Chọn mạng tìm thấy" style="margin-top:8px" hidden></select>
-<button type="button" id="scan">Tìm mạng</button>
+<input id="ssid" v-model="ssid" maxlength="32" autocomplete="off" autocapitalize="none" required>
+<select id="pick" aria-label="Chọn mạng tìm thấy" style="margin-top:8px" :hidden="!networks" @change="pickNetwork">
+<option value="">{{ networks?.length ? 'Chọn mạng tìm thấy…' : 'Không thấy mạng nào' }}</option>
+<option v-for="network in networks" :key="network.ssid" :value="network.ssid">{{ network.ssid }}{{ network.secured ? '' : ' (không mật khẩu)' }}</option>
+</select>
+<button type="button" id="scan" :disabled="scanning || wifi.state === 'connecting'" @click="scan">{{ scanning ? 'Đang tìm…' : 'Tìm mạng' }}</button>
 <label for="wpass">Mật khẩu Wi-Fi</label>
-<input id="wpass" type="password" maxlength="64" autocomplete="off">
-<div id="s-pass" hidden>
+<input id="wpass" ref="wifiPassword" v-model="wifiPassword" type="password" maxlength="64" autocomplete="off">
+<div id="s-pass" :hidden="!setup">
 <label for="newpass">Mật khẩu trang web (không bắt buộc)</label>
-<input id="newpass" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="newpass-help">
+<input id="newpass" v-model="setupPassword" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="newpass-help">
 <p id="newpass-help" class="muted">Dùng khi cập nhật hoặc đổi cài đặt từ Wi-Fi nhà. Từ 8 ký tự, không dấu, không khoảng trắng. Để trống: ai trong mạng nhà cũng cập nhật được máy.</p>
 </div>
-<button class="main" id="connect">Kết nối</button>
+<button class="main" id="connect" :disabled="wifi.state === 'connecting'">Kết nối</button>
 </form>
 </details>
 </section>
 
-<section id="p-section" hidden>
+<section id="p-section" :hidden="!status || setup">
 <details>
-<summary>Mật khẩu trang web: <span id="p-text"></span></summary>
-<form id="p-form">
+<summary>Mật khẩu trang web: <span id="p-text">{{ status?.password_required ? 'đang bật' : 'không dùng' }}</span></summary>
+<form id="p-form" @submit.prevent="changePassword">
 <label for="p-new">Mật khẩu mới</label>
-<input id="p-new" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="p-help">
+<input id="p-new" v-model="newPassword" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="p-help">
 <p id="p-help" class="muted">Từ 8 ký tự, không dấu, không khoảng trắng. Để trống: ai trong mạng nhà cũng cập nhật được máy. Nếu quên, giữ nút BOOT 5 giây để về mật khẩu gốc; Wi-Fi đã lưu cũng bị xóa.</p>
 <button class="main">Lưu mật khẩu</button>
-<p id="p-result" role="status" hidden></p>
+<p id="p-result" role="status" :hidden="!passwordResult" :class="{ bad: passwordResult?.bad }">{{ passwordResult?.text }}</p>
 </form>
 </details>
 </section>
@@ -215,26 +144,26 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 <div class="grid">
 <div class="panel">
 <h3>Thiết bị</h3>
-<div class="row"><span>Tên bo</span><b id="sys-name">—</b></div>
-<div class="row"><span>Địa chỉ</span><b id="sys-host">—</b></div>
-<div class="row"><span>Chip</span><b id="device-target">—</b></div>
-<div class="row"><span>Bản firmware</span><b id="sys-version">—</b></div>
+<div class="row"><span>Tên bo</span><b id="sys-name">{{ status?.name || '—' }}</b></div>
+<div class="row"><span>Địa chỉ</span><b id="sys-host">{{ hostUrl || '—' }}</b></div>
+<div class="row"><span>Chip</span><b id="device-target">{{ status?.target?.toUpperCase() || '—' }}</b></div>
+<div class="row"><span>Bản firmware</span><b id="sys-version">{{ status?.version || '—' }}</b></div>
 </div>
 <div class="panel">
 <h3>Mạng</h3>
-<div class="row"><span>Wi-Fi (SSID)</span><b id="sys-ssid">—</b></div>
-<div class="row"><span>Địa chỉ IP</span><b id="sys-ip">—</b></div>
+<div class="row"><span>Wi-Fi (SSID)</span><b id="sys-ssid">{{ online &amp;&amp; wifi.ssid || '—' }}</b></div>
+<div class="row"><span>Địa chỉ IP</span><b id="sys-ip">{{ online &amp;&amp; wifi.ip || '—' }}</b></div>
 </div>
 <div class="panel chart-panel">
 <h3>Tải CPU</h3>
 <div class="row">
-<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load">—</b></span>
-<span id="core1-legend" class="core1" hidden><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load">—</b></span>
+<span class="core0"><span class="trace" aria-hidden="true"></span>Core 0 <b id="core0-load" :class="{ warn: load.core0 >= HIGH_CPU }">{{ percent(load.core0) }}</b></span>
+<span id="core1-legend" class="core1" :hidden="!load.twoCores"><span class="trace" aria-hidden="true"></span>Core 1 <b id="core1-load" :class="{ warn: load.core1 >= HIGH_CPU }">{{ percent(load.core1) }}</b></span>
 </div>
 <div class="chart">
 <div class="chart-grid">
 <div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="cpu-chart" width="640" height="192" role="img" aria-label="Tải CPU trong 60 giây gần nhất"></canvas>
+<canvas id="cpu-chart" ref="cpuChart" width="640" height="192" role="img" :aria-label="`Tải CPU Core 0${load.twoCores ? ' và Core 1' : ''} trong 60 giây gần nhất`"></canvas>
 </div>
 <div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
 </div>
@@ -242,759 +171,51 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 </div>
 <div class="panel chart-panel">
 <h3>Heap RAM nội bộ dùng chung</h3>
-<p id="heap-usage">—</p>
-<div id="heap-bar" class="meter" aria-hidden="true"></div>
+<p id="heap-usage">{{ load.heapText }}</p>
+<div id="heap-bar" class="meter" :class="{ warn: load.heap >= HIGH_MEMORY }" :style="{ '--v': `${load.heap ?? 0}%` }" aria-hidden="true"></div>
 <div class="chart">
 <div class="chart-grid">
 <div class="chart-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-<canvas id="heap-chart" width="640" height="192" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
+<canvas id="heap-chart" ref="heapChart" width="640" height="192" role="img" aria-label="Phần trăm heap RAM đã dùng trong 60 giây gần nhất"></canvas>
 </div>
 <div class="chart-time"><span>60 giây trước</span><span>Hiện tại</span></div>
 </div>
 </div>
 <div class="panel">
 <h3>Flash</h3>
-<div id="flash-bar" class="meter" aria-hidden="true"></div>
-<div class="row"><span>Dung lượng chip</span><b id="flash-chip">—</b></div>
-<div class="row"><span>Firmware đang chạy</span><b id="flash-image">—</b></div>
-<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">—</b></div>
+<div id="flash-bar" class="meter" :class="{ warn: load.flash >= HIGH_FLASH }" :style="{ '--v': `${load.flash ?? 0}%` }" aria-hidden="true"></div>
+<div class="row"><span>Dung lượng chip</span><b id="flash-chip">{{ size(telemetry?.flash?.chip_bytes, 1024 * 1024, 'MiB') }}</b></div>
+<div class="row"><span>Firmware đang chạy</span><b id="flash-image">{{ size(telemetry?.flash?.image_bytes, 1024, 'KiB') }}</b></div>
+<div class="row"><span>Còn lại trong phân vùng này</span><b id="flash-remaining">{{ size(telemetry?.flash?.slot_remaining_bytes, 1024, 'KiB') }}</b></div>
 <p class="muted">Phần còn lại chỉ tính trong phân vùng firmware đang chạy. Phân vùng OTA còn lại và các vùng dữ liệu được dành riêng.</p>
 </div>
 </div>
 </section>
 </div>
 
-<div id="page-tests" class="grid" aria-label="Function Tests" hidden>
+<div id="page-tests" class="grid" aria-label="Function Tests" v-cloak :hidden="tab !== 'tests'">
 <section>
 <h2>Kiểm tra van xả áp</h2>
 <p>Thử riêng van khi đấu dây và setup. Mỗi lần thử cấp lệnh ON trong 2 giây rồi tự trở về OFF.</p>
-<div class="row"><span>Lệnh điều khiển</span><b id="valve-state" role="status">Chưa đọc được</b></div>
+<div class="row"><span>Lệnh điều khiển</span><b id="valve-state" role="status" :class="{ warn: outputs.valve.live }">{{ outputs.valve.text }}</b></div>
 <p class="muted">GPIO4 · SSR kích mức thấp. Trạng thái bên trên là lệnh điện, chưa có phản hồi vị trí van. Chỉ thử khi máy không pha và tải đã sẵn sàng.</p>
-<button id="valve-start" class="main" disabled>Thử van 2 giây</button>
-<button id="valve-stop" disabled>Dừng / OFF</button>
+<button id="valve-start" class="main" :class="{ live: outputs.valve.live }" :disabled="!outputs.valve.canStart" @click="testOutput('valve', 'start')">Thử van 2 giây</button>
+<button id="valve-stop" :disabled="!outputs.valve.canStop" @click="testOutput('valve', 'stop')">Dừng / OFF</button>
 </section>
 <section>
 <h2>Kiểm tra SSR gia nhiệt</h2>
 <p>Chỉ thử tín hiệu GPIO5 khi tải điện trở gia nhiệt đã ngắt. Lệnh ON tự hết sau 2 giây.</p>
-<div class="row"><span>Lệnh điều khiển</span><b id="heater-state" role="status">Chưa đọc được</b></div>
-<button id="heater-start" class="main" disabled>Thử SSR 2 giây</button>
-<button id="heater-stop" disabled>Dừng / OFF</button>
+<div class="row"><span>Lệnh điều khiển</span><b id="heater-state" role="status" :class="{ warn: outputs.heater.live }">{{ outputs.heater.text }}</b></div>
+<button id="heater-start" class="main" :class="{ live: outputs.heater.live }" :disabled="!outputs.heater.canStart" @click="testOutput('heater', 'start')">Thử SSR 2 giây</button>
+<button id="heater-stop" :disabled="!outputs.heater.canStop" @click="testOutput('heater', 'stop')">Dừng / OFF</button>
 </section>
-<p id="test-result" class="wide" role="status" hidden></p>
+<p id="test-result" class="wide" role="status" :hidden="!testResult" :class="{ bad: testResult?.bad }">{{ testResult?.text }}</p>
 </div>
 </main>
-<script>
-const $ = id => document.getElementById(id);
-const ERRORS = {
-  release_not_found: 'Không tìm thấy file firmware của bo này trong bản phát hành.',
-  download_failed: 'Không tải được từ GitHub. Kiểm tra Internet rồi thử lại.',
-  release_changed: 'Bản phát hành vừa thay đổi. Hãy kiểm tra lại.',
-  invalid_image: 'File không phải firmware hợp lệ của máy này.',
-  upload_failed: 'Tải file lên bị gián đoạn.',
-  flash_failed: 'Không ghi được bộ nhớ flash.',
-  out_of_memory: 'Máy không đủ bộ nhớ. Khởi động lại rồi thử lại.',
-  busy: 'Máy đang bận. Thử lại sau vài giây.',
-  wrong_password: 'Sai mật khẩu Wi-Fi.',
-  not_found: 'Không thấy mạng này. Máy chỉ dùng được Wi-Fi 2.4 GHz.',
-  unsupported_security: 'Kiểu bảo mật của mạng này không được hỗ trợ (cần WPA2 trở lên).',
-  failed: 'Không kết nối được Wi-Fi này.',
-  invalid: 'Thông tin chưa hợp lệ. Mật khẩu Wi-Fi cần 8–64 ký tự.',
-  password: 'Sai mật khẩu trang web.',
-  invalid_name: 'Tên chưa hợp lệ. Chỉ dùng chữ thường không dấu, số, dấu gạch ngang ở giữa, tối đa 27 ký tự.',
-  invalid_password: 'Mật khẩu trang web cần 8–32 ký tự, không dấu, không khoảng trắng, hoặc để trống.',
-};
-const explain = code => ERRORS[code] || 'Có lỗi xảy ra. Thử lại sau.';
-const show = (id, on) => { $(id).hidden = !on; };
-let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, passwordFilled = false, note = '';
-let testPending = false, initialPage = true, deviceOnline = false, shownName = null;
-const pages = ['dashboard', 'settings', 'tests'];
-function navigate() {
-  const page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
-  for (const name of pages) {
-    show(`page-${name}`, name === page);
-    const link = document.querySelector(`nav a[href="#${name}"]`);
-    if (name === page) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
-}
-window.addEventListener('hashchange', () => {
-  navigate();
-  // Tabs are only clickable while in view, and then nothing scrolls. After a
-  // back gesture from far down a page, return to the tab bar.
-  const nav = document.querySelector('nav');
-  if (scrollY > nav.offsetTop + nav.offsetHeight) scrollTo(0, nav.offsetTop);
-});
-navigate();
-
-const stored = () => { try { return localStorage.getItem('password') || ''; } catch { return ''; } };
-const store = value => { try { localStorage.setItem('password', value); } catch {} };
-let password = stored();
-
-function askPassword(message) {
-  const value = prompt(message + ' (đã đặt khi cài Wi-Fi; mật khẩu gốc nằm trong log USB):');
-  if (!value) return false;
-  password = value.trim();
-  return true;
-}
-// Setup clients are trusted by the device; others need the device password.
-function ready() {
-  return status?.setup || status?.password_required === false || password || askPassword('Nhập mật khẩu trang web');
-}
-async function call(path, body, timeout) {
-  for (;;) {
-    const options = { headers: { 'X-Device-Password': password } };
-    if (timeout) options.signal = AbortSignal.timeout?.(timeout);
-    if (body) {
-      options.method = 'POST';
-      options.headers['Content-Type'] = 'application/json';
-      options.body = JSON.stringify(body);
-    }
-    const response = await fetch(path, options);
-    const data = await response.json();
-    if (response.status === 401) {
-      if (askPassword(password ? 'Mật khẩu trang web chưa đúng, nhập lại' : 'Nhập mật khẩu trang web')) continue;
-      throw new Error('password');
-    }
-    if (!response.ok) throw Object.assign(new Error(data.error), { data });
-    if (password) store(password);
-    return data;
-  }
-}
-
-const telemetryWindow = 60000;
-const telemetryHistory = [];
-const telemetryNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-
-// Amber marks high load only; red stays reserved for faults.
-const HIGH_CPU = 70, HIGH_MEMORY = 80, HIGH_FLASH = 90;
-
-// iOS shows a white screen while a home screen app starts, unless the page had a
-// startup image of exactly the screen size when it was added. Draw one in Safari:
-// a picture of the Dashboard without values, so the app seems open at once.
-function drawPreview(ctx, top) {
-  const place = rect => [rect.left + scrollX, rect.top + scrollY + top];
-  const parts = [...document.querySelectorAll('header, .ru, nav, #page-dashboard .hero')];
-  for (const part of parts) {
-    for (const box of [part, ...part.querySelectorAll('[aria-current]')]) {
-      const style = getComputedStyle(box), rect = box.getBoundingClientRect(), [x, y] = place(rect);
-      ctx.fillStyle = style.backgroundColor;
-      ctx.fillRect(x, y, rect.width, rect.height);
-      ctx.fillStyle = ctx.strokeStyle = style.borderBottomColor;
-      const line = parseFloat(style.borderBottomWidth);
-      if (parseFloat(style.borderLeftWidth)) ctx.strokeRect(x + .5, y + .5, rect.width - 1, rect.height - 1);
-      else if (line) ctx.fillRect(x, y + rect.height - line, rect.width, line);
-    }
-    const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) {
-      const node = texts.currentNode, parent = node.parentElement, style = getComputedStyle(parent);
-      // The connection is not known yet when the app starts.
-      if (parent.id === 'link-state') continue;
-      ctx.fillStyle = style.color;
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      ctx.textBaseline = 'middle';
-      // Word by word, so that wrapped lines land where the page has them.
-      for (const word of node.data.matchAll(/\S+/g)) {
-        const range = document.createRange();
-        range.setStart(node, word.index);
-        range.setEnd(node, word.index + word[0].length);
-        const rect = range.getBoundingClientRect(), [x, y] = place(rect);
-        ctx.fillText(word[0], x, y + rect.height / 2);
-        if (parent.matches('h2') && !word.index) ctx.fillText('>', place(parent.getBoundingClientRect())[0], y + rect.height / 2);
-      }
-    }
-  }
-  const cup = $('cup').getBoundingClientRect();
-  ctx.drawImage($('cup'), ...place(cup), cup.width, cup.height);
-}
-
-function addStartupImages() {
-  const short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
-  for (const [orientation, width, height] of [['portrait', short, long], ['landscape', long, short]]) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(width * devicePixelRatio);
-    canvas.height = Math.round(height * devicePixelRatio);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(devicePixelRatio, devicePixelRatio);
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = theme('--bg');
-    ctx.fillRect(0, 0, width, height);
-    // The app starts below the status bar, which is taller on phones without a home button.
-    if (innerWidth === width && !$('page-dashboard').hidden) drawPreview(ctx, long / short > 2 ? 54 : 20);
-    else ctx.drawImage($('cup'), (width - 120) / 2, (height - 120) / 2, 120, 120);
-    const image = document.createElement('link');
-    image.rel = 'apple-touch-startup-image';
-    image.media = `(orientation: ${orientation})`;
-    image.href = canvas.toDataURL('image/png');
-    document.head.append(image);
-  }
-}
-if (navigator.standalone === false) $('cup').addEventListener('load', addStartupImages, { once: true });
-$('cup').src = document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href');
-const theme = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-function setMeter(id, percent, high) {
-  $(id).style.setProperty('--v', `${percent ?? 0}%`);
-  $(id).classList.toggle('warn', percent !== null && percent >= high);
-}
-
-function drawGrid(ctx, width, height, rows) {
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = theme('--cell');
-  for (let row = 0; row <= rows; row++) ctx.fillRect(0, Math.min(height - 2, row * height / rows), width, 2);
-}
-
-// CPU load as piano roll notes: one column per sample, one half per core.
-// Core 0 notes are solid and Core 1 notes hollow, so color is not needed.
-function drawRoll(canvas, now, keys) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const { width, height } = canvas;
-  const rows = 12, rowHeight = height / rows, slot = width * 2000 / telemetryWindow;
-  drawGrid(ctx, width, height, rows);
-  let before = null;
-  for (const sample of telemetryHistory) {
-    const right = width * (1 - (now - sample.time) / telemetryWindow);
-    const span = before === null ? slot : Math.max(6, Math.min(slot, width * (sample.time - before) / telemetryWindow));
-    before = sample.time;
-    const note = span / keys.length;
-    keys.forEach((key, core) => {
-      const value = sample[key];
-      if (!Number.isFinite(value)) return;
-      const y = height - (Math.round(value / 100 * (rows - 1)) + 1) * rowHeight;
-      const color = theme(value >= HIGH_CPU ? '--warn' : core ? '--core1' : '--accent');
-      const x = right - span + core * note;
-      if (core) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x + 1.5, y + 2.5, Math.max(2, note - 4), rowHeight - 5);
-      } else {
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y + 1, Math.max(3, note - 2), rowHeight - 2);
-      }
-    });
-  }
-}
-
-function drawTelemetry(canvas, now, series) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const { width, height } = canvas;
-  drawGrid(ctx, width, height, 4);
-  for (const [key, high] of series) {
-    let previous = null;
-    for (const sample of telemetryHistory) {
-      const value = sample[key];
-      if (!Number.isFinite(value)) {
-        previous = null;
-        continue;
-      }
-      const x = 5 + (width - 10) * (1 - (now - sample.time) / telemetryWindow);
-      const y = 5 + (height - 10) * (1 - value / 100);
-      ctx.fillStyle = theme(value >= high ? '--warn' : '--accent');
-      // Stepped line, broken when samples are missing.
-      if (previous !== null && sample.time - previous.time <= 7000) {
-        ctx.fillRect(previous.x, previous.y - 2, x - previous.x, 4);
-        ctx.fillRect(x - 2, Math.min(y, previous.y), 4, Math.abs(y - previous.y));
-      }
-      ctx.fillRect(x - 5, y - 5, 10, 10);
-      previous = { time: sample.time, x, y };
-    }
-  }
-}
-
-function recordTelemetry(telemetry) {
-  const { heap_used_bytes: used, heap_total_bytes: total } = telemetry ?? {};
-  const kib = bytes => telemetryNumber.format(bytes / 1024);
-  const percent = value => Number.isFinite(value) ? `${telemetryNumber.format(value)}%` : '—';
-  const validPercent = value => Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
-  const heap = Number.isFinite(used) && Number.isFinite(total) && total > 0
-    ? validPercent(100 * used / total) : null;
-  const core0 = validPercent(telemetry?.core0_load_percent);
-  const layout = telemetry ?? status?.telemetry;
-  const twoCores = layout?.cpu_count === 2
-    || (layout?.cpu_count === undefined && Object.hasOwn(layout ?? {}, 'core1_load_percent'));
-  const core1 = twoCores ? validPercent(telemetry?.core1_load_percent) : null;
-  $('heap-usage').textContent = heap === null ? '—'
-    : `${kib(used)} / ${kib(total)} KiB · ${percent(heap)}`;
-  $('core0-load').textContent = percent(core0);
-  $('core1-load').textContent = percent(core1);
-  show('core1-legend', twoCores);
-  for (const [id, value] of [['core0-load', core0], ['core1-load', core1]]) {
-    $(id).classList.toggle('warn', value !== null && value >= HIGH_CPU);
-  }
-  setMeter('heap-bar', heap, HIGH_MEMORY);
-  const image = telemetry?.flash?.image_bytes, free = telemetry?.flash?.slot_remaining_bytes;
-  setMeter('flash-bar', Number.isFinite(image) && Number.isFinite(free) && image + free > 0
-    ? validPercent(100 * image / (image + free)) : null, HIGH_FLASH);
-  const flashSize = (bytes, divisor, unit) => Number.isFinite(bytes)
-    ? `${telemetryNumber.format(bytes / divisor)} ${unit}` : '—';
-  $('flash-chip').textContent = flashSize(telemetry?.flash?.chip_bytes, 1024 * 1024, 'MiB');
-  $('flash-image').textContent = flashSize(telemetry?.flash?.image_bytes, 1024, 'KiB');
-  $('flash-remaining').textContent = flashSize(telemetry?.flash?.slot_remaining_bytes, 1024, 'KiB');
-  const time = performance.now();
-  telemetryHistory.push({ time, heap, core0, core1 });
-  while (telemetryHistory.length > 64 || telemetryHistory[0].time < time - telemetryWindow) {
-    telemetryHistory.shift();
-  }
-  $('cpu-chart').setAttribute('aria-label', `Tải CPU Core 0${twoCores ? ' và Core 1' : ''} trong 60 giây gần nhất`);
-  drawRoll($('cpu-chart'), time, twoCores ? ['core0', 'core1'] : ['core0']);
-  drawTelemetry($('heap-chart'), time, [['heap', HIGH_MEMORY]]);
-}
-
-// The log covers the coffee machine only; board and network state are in Settings.
-function renderLog() {
-  const lines = [];
-  const add = (text, tag, kind = '') => lines.push({ text, tag, kind });
-  if (deviceOnline) add('kết nối với máy', 'OK');
-  else add('kết nối với máy', 'MẤT', 'bad');
-  add('cảm biến nhiệt độ', 'CHƯA CÓ', 'note');
-  add('cảm biến áp suất', 'CHƯA CÓ', 'note');
-  add('dữ liệu shot', 'CHƯA CÓ', 'note');
-  const tests = deviceOnline ? status.tests : undefined;
-  for (const [label, output] of [['lệnh van', 'valve'], ['lệnh gia nhiệt', 'heater']]) {
-    const active = tests?.[`${output}_active`];
-    if (tests?.supported === false) add(label, 'KHÔNG CÓ', 'note');
-    else if (active === true) add(label, 'BẬT', 'warn');
-    else if (active === false) add(label, 'TẮT', 'OK');
-    else add(label, 'KHÔNG RÕ', 'note');
-  }
-  $('link-state').textContent = deviceOnline ? '[ đã kết nối ]' : '[ mất kết nối ]';
-  $('link-state').className = deviceOnline ? '' : 'bad';
-  $('log').replaceChildren(...lines.map(({ text, tag, kind }) => {
-    const item = document.createElement('li');
-    const mark = document.createElement('b');
-    mark.className = kind;
-    mark.textContent = `[ ${tag} ]`;
-    item.append(`${text} `, mark);
-    return item;
-  }));
-}
-
-// Dashboard notices stay generic: the details are in Settings.
-function renderNotices() {
-  const notices = [];
-  if (deviceOnline) {
-    if (status.name && (status.hostname !== status.name || status.name_peer)) {
-      notices.push(['Máy có cảnh báo thiết bị.', 'bad']);
-    }
-    if (status.update.state === 'available') notices.push(['Có bản cập nhật mới.', '']);
-    else if (['installing', 'restarting'].includes(status.update.state)) notices.push(['Máy đang cập nhật.', '']);
-  }
-  show('notices', notices.length > 0);
-  const text = notices.map(([message]) => message).join();
-  if ($('notices').dataset.shown === text) return;
-  $('notices').dataset.shown = text;
-  $('notices').replaceChildren(...notices.map(([message, kind]) => {
-    const line = document.createElement('p');
-    line.className = kind;
-    const link = document.createElement('a');
-    link.href = '#settings';
-    link.textContent = 'Xem trong Settings';
-    line.append(`${message} `, link);
-    return line;
-  }));
-}
-
-function renderSystem() {
-  const { wifi } = deviceOnline ? status : { wifi: {} };
-  const set = (id, value) => { $(id).textContent = value || '—'; };
-  set('sys-name', status?.name);
-  set('sys-host', status?.hostname && `http://${status.hostname}.local`);
-  set('device-target', status?.target?.toUpperCase());
-  set('sys-version', status?.version);
-  set('sys-ssid', wifi.ssid);
-  set('sys-ip', wifi.ip);
-}
-
-function renderDevice() {
-  renderLog();
-  renderNotices();
-  renderSystem();
-}
-
-// The firmware that served this page. The browser opens its stored copy at once,
-// so the page can be older than the firmware. Development builds share a version;
-// the build tells them apart. Firmware from before builds were reported has none.
-const pageMeta = name => document.querySelector(`meta[name="${name}"]`).content;
-const pageVersion = pageMeta('firmware-version'), pageBuild = pageMeta('firmware-build');
-const pageName = pageMeta('apple-mobile-web-app-title');
-const isStale = () => Boolean(pageVersion && !pageVersion.startsWith('__') && status?.version
-  && (status.build ? status.build !== pageBuild : status.version !== pageVersion));
-// Each firmware build reloads the page once; after that the button is left.
-const reloadKey = 'reloadedFor';
-
-function typing() {
-  return $('n-name').value !== (shownName ?? '') || ['ssid', 'wpass', 'p-new'].some(id => $(id).value)
-    || (passwordFilled && $('newpass').value !== status.password) || $('file').files.length > 0
-    || Boolean(document.activeElement?.matches('input, select'));
-}
-
-// Replaces the browser's stored page, so that the reload shows it at once.
-let storedPage = '', downloading = false;
-async function downloadPage(key) {
-  downloading = true;
-  try {
-    const response = await fetch('/', { cache: 'reload', signal: AbortSignal.timeout?.(15000) });
-    if (!response.ok) throw new Error('page');
-    await response.text();
-    storedPage = key;
-  } catch {
-    show('stale', isStale());
-  }
-  downloading = false;
-  // After a failure the next poll tries again.
-  if (storedPage === key && deviceOnline) renderStale();
-}
-
-function renderStale() {
-  const stale = isStale();
-  if (!stale) show('stale', false);
-  const outputBusy = testPending || status.tests?.valve_active || status.tests?.heater_active || status.tests?.pending;
-  const updating = uploading || ['installing', 'restarting'].includes(status.update.state);
-  const build = status.build ?? status.version;
-  const key = `${build} ${status.name}`;
-  // A new board name also changes the page, but needs no reload.
-  const outdated = stale || Boolean(status.name && status.name !== pageName);
-  // The device answers one request at a time: keep it free for a Stop command.
-  if (outdated && storedPage !== key && !outputBusy && !updating) {
-    if (!downloading) downloadPage(key);
-    return;
-  }
-  if (!stale) return;
-  if (outputBusy || updating || typing() || $('n-save').disabled) { show('stale', true); return; }
-  try {
-    if (sessionStorage.getItem(reloadKey) === build) { show('stale', true); return; }
-    sessionStorage.setItem(reloadKey, build);
-    sessionStorage.setItem('reloaded', '1');
-  } catch { show('stale', true); return; } // Without storage a loop could not be noticed.
-  location.reload();
-}
-$('reload').onclick = () => location.reload();
-// Keep the outcome of an update visible across the automatic reload.
-try {
-  if (sessionStorage.getItem('reloaded')) note = `Đã tải lại trang theo bản ${pageVersion}.`;
-  sessionStorage.removeItem('reloaded');
-} catch {}
-
-const nameAddress = host => `http://${host}.local/`;
-function link(url) {
-  const a = document.createElement('a');
-  a.href = a.textContent = url;
-  return a;
-}
-function renderName() {
-  const { name, hostname, name_peer: peer, wifi } = status;
-  if (!name) return;
-  document.title = `${name} · Máy cà phê`;
-  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
-  // Refill the field only when the stored name changes, not while it is edited.
-  if (shownName !== name) $('n-name').value = shownName = name;
-  const renamed = hostname !== name;
-  show('name-conflict', renamed || Boolean(peer));
-  if (!renamed && !peer) return;
-  const parts = [`Trùng tên “${name}”: ${peer ? `máy ở ${peer}` : 'một thiết bị khác trong mạng'} cũng đang dùng. `];
-  if (renamed) parts.push('Máy này đang trả lời ở ', link(nameAddress(hostname)));
-  else parts.push(`${name}.local có thể mở nhầm máy`);
-  if (wifi.ip) parts.push(renamed ? ' hoặc ' : '; máy này ở ', link(`http://${wifi.ip}/`));
-  parts.push('. Đổi tên một máy trong Settings.');
-  // Rebuild only on change, so the links stay clickable and are announced once.
-  const text = parts.map(part => part.textContent ?? part).join('');
-  if ($('name-conflict').textContent !== text) $('name-conflict').replaceChildren(...parts);
-}
-
-function render() {
-  const { wifi, update } = status;
-  renderName();
-  renderDevice();
-  if (initialPage) {
-    initialPage = false;
-    if (!pages.includes(location.hash.slice(1)) && (status.setup || wifi.state === 'unconfigured')) {
-      location.hash = 'settings';
-    }
-  }
-  const onTarget = wifi.state === 'connected';
-  const target = status.target;
-  $('file-label').textContent = target ? `File firmware (${target}.bin)` : 'File firmware (.bin)';
-  $('version').textContent = status.version;
-  $('latest').textContent = update.latest || 'Chưa kiểm tra';
-  show('rolled', update.rolled_back);
-  $('rolled').textContent = `Bản ${update.rolled_back} không chạy ổn định nên máy đã quay về bản cũ.`;
-
-  const busy = uploading || ['checking', 'installing', 'restarting'].includes(update.state);
-  const stale = isStale();
-  const outputActive = status.tests?.valve_active || status.tests?.heater_active;
-  for (const output of ['valve', 'heater']) {
-    $(`${output}-state`).textContent = !deviceOnline ? 'Không đọc được · mất kết nối'
-      : status.tests?.[`${output}_active`] ? 'ON · đang thử' : 'OFF';
-    $(`${output}-start`).disabled = !deviceOnline || stale || busy || outputActive || testPending
-      || (output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
-    const live = deviceOnline && Boolean(status.tests?.[`${output}_active`]);
-    $(`${output}-state`).classList.toggle('warn', live);
-    $(`${output}-start`).classList.toggle('live', live);
-    // Stop stays available from an outdated page too.
-    $(`${output}-stop`).disabled = testPending
-      || (!stale && output === 'heater' && typeof status.tests?.heater_active !== 'boolean');
-  }
-  const messages = {
-    checking: 'Đang kiểm tra…',
-    current: 'Bạn đang dùng bản mới nhất.',
-    available: 'Có bản mới.',
-    installing: `Đang cài… ${update.progress}%. Đừng tắt máy.`,
-    restarting: 'Cài xong. Máy đang khởi động lại…',
-    failed: explain(update.error),
-  };
-  if (!uploading) {
-    $('u-text').textContent = note || messages[update.state] || '';
-    $('u-text').className = !note && update.state === 'failed' ? 'bad' : '';
-    show('bar', update.state === 'installing');
-    $('bar').value = update.progress;
-  }
-  show('install', update.state === 'available' && !uploading);
-  $('install').textContent = `Cập nhật lên ${update.latest}`;
-  $('check').disabled = busy || outputActive || testPending || !onTarget;
-  $('upload').disabled = busy || outputActive || testPending;
-  $('install').disabled = busy || outputActive || testPending;
-
-  $('w-text').textContent = { connected: wifi.ssid, connecting: `đang kết nối ${wifi.ssid}…`,
-    disconnected: `mất kết nối ${wifi.ssid}`, unconfigured: 'chưa cài đặt' }[wifi.state];
-  show('w-error', wifi.error);
-  $('w-error').textContent = wifi.error ? explain(wifi.error) : '';
-  $('connect').disabled = $('scan').disabled = wifi.state === 'connecting';
-  show('connected', status.setup && onTarget);
-  if (status.setup && onTarget) {
-    $('c-ssid').textContent = wifi.ssid;
-    $('c-host').textContent = `http://${status.hostname}.local`;
-    $('c-ip').textContent = `http://${wifi.ip}`;
-    $('c-pass').textContent = status.password || 'không dùng';
-  }
-  show('s-pass', status.setup);
-  if (status.setup && !passwordFilled) {
-    passwordFilled = true;
-    $('newpass').value = status.password;
-  }
-  show('p-section', !status.setup);
-  $('p-text').textContent = status.password_required ? 'đang bật' : 'không dùng';
-  if (!wifiOpened && wifi.state !== 'connected') {
-    wifiOpened = true;
-    $('wifi').open = true;
-    if (status.setup) scan();
-  }
-}
-
-async function readStatus() {
-  const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
-  if (!response.ok) throw new Error('status');
-  return response.json();
-}
-
-let pollTimer, polling = false, pollAgain = false;
-async function refresh() {
-  if (polling) { pollAgain = true; return; }
-  polling = true;
-  clearTimeout(pollTimer);
-  if (!uploading) {
-    try {
-      status = await readStatus();
-      recordTelemetry(status.telemetry);
-      deviceOnline = true;
-      show('offline', false);
-      if (status.update.state === 'restarting') {
-        restartFrom = status.version;
-        note = '';
-      } else if (restartFrom !== null) {
-        note = status.version === restartFrom ? `Máy đã khởi động lại, đang chạy ${status.version}.`
-                                              : `Đã cập nhật lên ${status.version}.`;
-        restartFrom = null;
-      }
-      render();
-      renderStale();
-      if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle'
-          && !status.tests?.valve_active && !status.tests?.heater_active && !testPending && location.hash !== '#tests') {
-        checked = true;
-        await fetch('/api/update/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      }
-    } catch {
-      deviceOnline = false;
-      recordTelemetry(null);
-      show('offline', restartFrom === null);
-      $('valve-state').textContent = 'Không đọc được · mất kết nối';
-      $('valve-start').disabled = true;
-      $('heater-state').textContent = 'Không đọc được · mất kết nối';
-      $('heater-start').disabled = true;
-      for (const output of ['valve', 'heater']) {
-        $(`${output}-state`).classList.remove('warn');
-        $(`${output}-start`).classList.remove('live');
-      }
-      renderDevice();
-    }
-  }
-  polling = false;
-  const delay = pollAgain ? 0 : status?.update.state === 'installing' ? 1000 : 2000;
-  pollAgain = false;
-  pollTimer = setTimeout(refresh, delay);
-}
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-window.addEventListener('pageshow', refresh);
-window.addEventListener('focus', refresh);
-
-function problem(id, error) {
-  $(id).hidden = false;
-  $(id).className = 'bad';
-  $(id).textContent = ERRORS[error.message] || 'Không liên lạc được với máy. Thử lại sau.';
-}
-
-async function scan() {
-  $('scan').disabled = true;
-  $('scan').textContent = 'Đang tìm…';
-  try {
-    const networks = await call('/api/networks');
-    $('pick').replaceChildren(new Option(networks.length ? 'Chọn mạng tìm thấy…' : 'Không thấy mạng nào', ''),
-      ...networks.map(n => new Option(`${n.ssid}${n.secured ? '' : ' (không mật khẩu)'}`, n.ssid)));
-    show('pick', true);
-  } catch (error) {
-    problem('w-error', error);
-  }
-  $('scan').disabled = false;
-  $('scan').textContent = 'Tìm mạng';
-}
-$('scan').onclick = scan;
-async function testOutput(output, action) {
-  testPending = true;
-  render();
-  show('test-result', false);
-  try {
-    if (action === 'start') {
-      // Never switch an output on from a page the firmware has moved past.
-      status = await readStatus();
-      if (isStale()) return;
-    }
-    await call(`/api/tests/${output}`, { action }, 5000);
-    status.tests[`${output}_active`] = action === 'start';
-    $('test-result').className = 'wide';
-    $('test-result').textContent = action === 'start'
-      ? 'Đã gửi lệnh ON. Máy tự tắt sau 2 giây, kể cả khi đóng trang hoặc mất Wi-Fi.'
-      : 'Đã gửi lệnh OFF.';
-    show('test-result', true);
-  } catch (error) {
-    if (!ERRORS[error.message]) {
-      deviceOnline = false;
-      show('offline', true);
-    }
-    problem('test-result', error);
-  } finally {
-    testPending = false;
-    render();
-    renderStale();
-  }
-}
-for (const output of ['valve', 'heater']) {
-  $(`${output}-start`).onclick = () => testOutput(output, 'start');
-  $(`${output}-stop`).onclick = () => testOutput(output, 'stop');
-}
-$('pick').onchange = () => { if ($('pick').value) { $('ssid').value = $('pick').value; $('wpass').focus(); } };
-$('w-form').onsubmit = async event => {
-  event.preventDefault();
-  try {
-    if (status.setup && $('newpass').value !== status.password) await savePassword($('newpass').value);
-    await call('/api/wifi', { ssid: $('ssid').value, password: $('wpass').value });
-    $('connect').disabled = true;
-    $('w-text').textContent = 'đang kết nối…';
-    show('w-error', false);
-  } catch (error) { problem('w-error', error); }
-};
-async function savePassword(value) {
-  await call('/api/password', { password: value });
-  password = value;
-  store(value);
-  status.password = value;
-}
-$('p-form').onsubmit = async event => {
-  event.preventDefault();
-  const value = $('p-new').value;
-  if (!value && !confirm('Bỏ mật khẩu? Ai trong mạng nhà cũng cập nhật được máy.')) return;
-  try {
-    await savePassword(value);
-    $('p-new').value = '';
-    $('p-result').hidden = false;
-    $('p-result').className = '';
-    $('p-result').textContent = value ? 'Đã lưu mật khẩu mới.' : 'Đã bỏ mật khẩu.';
-  } catch (error) { problem('p-result', error); }
-};
-$('n-form').onsubmit = async event => {
-  event.preventDefault();
-  const value = $('n-name').value;
-  const result = $('n-result');
-  result.hidden = false;
-  result.className = '';
-  result.textContent = 'Đang kiểm tra trong mạng…';
-  $('n-save').disabled = true;
-  try {
-    if (!/^[a-z0-9]([a-z0-9-]{0,25}[a-z0-9])?$/.test(value)) throw new Error('invalid_name');
-    const ip = status.wifi.ip;
-    await call('/api/name', { name: value }, 8000);
-    status.name = status.hostname = shownName = value;
-    status.name_peer = '';
-    result.replaceChildren('Đã đổi tên. Địa chỉ mới: ', link(nameAddress(value)));
-    if (ip) result.append(' · IP vẫn dùng được: ', link(`http://${ip}/`));
-    render();
-  } catch (error) {
-    if (error.message === 'name_taken') {
-      result.className = 'bad';
-      result.textContent = `Tên “${value}” đang được thiết bị ở ${error.data.ip} dùng. Chưa đổi tên.`;
-    } else problem('n-result', error);
-  }
-  $('n-save').disabled = false;
-};
-$('check').onclick = async () => {
-  note = '';
-  $('check').disabled = true;
-  try { await call('/api/update/check', {}); $('u-text').textContent = 'Đang kiểm tra…'; }
-  catch (error) { problem('u-text', error); }
-};
-$('install').onclick = async () => {
-  const version = status.update.latest;
-  if (!confirm(`Cập nhật lên ${version}? Máy sẽ khởi động lại. Đừng cập nhật khi đang pha.`)) return;
-  note = '';
-  try { await call('/api/update/install', { version }); show('install', false); }
-  catch (error) { problem('u-text', error); }
-};
-$('upload').onclick = () => {
-  const file = $('file').files[0];
-  if (!file) { problem('u-text', { message: 'invalid_image' }); return; }
-  if (!confirm(`Cài ${file.name}? Máy sẽ khởi động lại. Đừng cập nhật khi đang pha.`) || !ready()) return;
-  note = '';
-  uploading = true;
-  render();
-  show('bar', true);
-  $('u-text').className = '';
-  const request = new XMLHttpRequest();
-  request.open('POST', '/api/firmware');
-  request.setRequestHeader('X-Device-Password', password);
-  request.upload.onprogress = event => {
-    const percent = Math.round(100 * event.loaded / event.total);
-    $('bar').value = percent;
-    $('u-text').textContent = `Đang tải lên… ${percent}%. Đừng tắt máy.`;
-  };
-  request.onloadend = () => {
-    uploading = false;
-    show('bar', false);
-    if (request.status === 202) {
-      $('file').value = '';
-      if (password) store(password);
-      restartFrom = status.version;
-      $('u-text').textContent = 'Cài xong. Máy đang khởi động lại…';
-      return;
-    }
-    let error = 'upload_failed';
-    try { error = JSON.parse(request.responseText).error; } catch {}
-    if (request.status === 401) { password = ''; store(''); }
-    note = explain(error);
-    render();
-  };
-  request.send(file);
-};
-refresh();
-</script>
+<script src="/vue.js?v=3.5.49"></script>
+<script src="api.js"></script>
+<script src="charts.js"></script>
+<script src="startup-image.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
