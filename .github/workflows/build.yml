@@ -49,6 +49,11 @@ jobs:
           python-version: '3.11.13'
       - name: Linux native prerequisites
         run: sudo apt-get update && sudo apt-get install -y git cmake ninja-build flex bison gperf libffi-dev libssl-dev libusb-1.0-0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - name: Install native SDK
         run: uv run fw bootstrap --target ${{ matrix.target }}
       - name: Set the firmware version from the tag

@@ -199,17 +199,25 @@ esp_err_t get_page(httpd_req_t *request)
         httpd_resp_set_status(request, "304 Not Modified");
         return httpd_resp_send(request, nullptr, 0);
     }
-    // The name is in the page itself, so "Add to Home Screen" picks it up.
-    const std::string page = name_rules::fill(index_html, name,
+    // The name is in the page itself, so "Add to Home Screen" picks it up. Only the
+    // head has markers: the rest goes out from flash, without a copy in RAM.
+    const char *body = std::strstr(index_html, "<style>");
+    const std::string head = name_rules::fill(std::string(index_html, body).c_str(), name,
                                               esp_app_get_description()->version, build);
-    return httpd_resp_sendstr(request, page.c_str());
+    const esp_err_t result = httpd_resp_send_chunk(request, head.data(), head.size());
+    if (result != ESP_OK || httpd_resp_sendstr_chunk(request, body) != ESP_OK) {
+        return ESP_FAIL;  // Closes the connection, so nobody stores half a page.
+    }
+    return httpd_resp_send_chunk(request, nullptr, 0);
 }
 
 // Home screen assets. They are public, like the page.
 esp_err_t send_asset(httpd_req_t *request, const char *type, const char *data, ssize_t length)
 {
     httpd_resp_set_type(request, type);
-    httpd_resp_set_hdr(request, "Cache-Control", "public, max-age=86400");
+    // The page asks for these with a version in the address, so they never change.
+    // It can then show its cup while the board is off.
+    httpd_resp_set_hdr(request, "Cache-Control", "public, max-age=31536000");
     return httpd_resp_send(request, data, length);
 }
 

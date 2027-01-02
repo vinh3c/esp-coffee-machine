@@ -1,8 +1,10 @@
 """Browser checks against a simulated device, without touching hardware.
 
-Run: uv run --no-project --with playwright python tests/web/check_ui.py
+Run: uv run fw web, then
+     uv run --no-project --with playwright python tests/web/check_ui.py
 Uses installed Microsoft Edge; no browser download is needed on Windows.
 """
+import base64
 import copy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -14,8 +16,8 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / "main" / "web"
-PAGE = (WEB / "index.html").read_text(encoding="utf-8")
+WEB = ROOT / "web" / "public"
+PAGE = (ROOT / "web" / "dist" / "index.html").read_text(encoding="utf-8")
 
 
 def filled(name="coffee", version="0.0.0-dev", build=""):
@@ -39,8 +41,8 @@ BASE_STATUS = {
 }
 
 
-def serve_icon(route, path):
-    """Answer the favicon and home screen icon requests of the page."""
+def serve_file(route, path):
+    """Answer the requests for the favicon and the home screen icons."""
     name = path.split("?", 1)[0].lstrip("/")
     if not name.endswith((".png", ".ico")):
         return False
@@ -66,7 +68,7 @@ def check(browser, viewport):
         if path == "/":
             route.fulfill(content_type="text/html", body=HTML)
             return
-        if serve_icon(route, path):
+        if serve_file(route, path):
             return
         if offline:
             route.abort()
@@ -157,6 +159,94 @@ def check(browser, viewport):
     context.close()
 
 
+def check_setup(browser):
+    """First Wi-Fi setup, then password changes and an update from the home network."""
+    state = copy.deepcopy(BASE_STATUS)
+    state.update(setup=True, password="printed-password")
+    state["wifi"] = {"state": "unconfigured", "ssid": "", "ip": "", "error": ""}
+    posts = []
+
+    def serve(route):
+        request = route.request
+        path = request.url.split(".local", 1)[1]
+        if path == "/":
+            route.fulfill(content_type="text/html", body=HTML)
+        elif serve_file(route, path):
+            return
+        elif path == "/api/status":
+            route.fulfill(json=state)
+        elif path == "/api/networks":
+            route.fulfill(json=[{"ssid": "Home", "rssi": -40, "secured": True},
+                                {"ssid": "Cafe", "rssi": -60, "secured": False}])
+        else:
+            posts.append((path, request.post_data_json))
+            refused = path == "/api/password" and len(request.post_data_json["password"]) in range(1, 8)
+            route.fulfill(status=400 if refused else 200, json={"error": "invalid_password"} if refused else {})
+
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    problems = []
+    page.on("pageerror", lambda error: problems.append(str(error)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.route("http://coffee.local/**", serve)
+    page.goto("http://coffee.local/")
+    page.wait_for_url("**/#settings")
+
+    # The form opens by itself and lists the networks.
+    page.locator("#pick").wait_for()
+    assert page.locator("#pick option").all_inner_texts() == [
+        "Chọn mạng tìm thấy…", "Home", "Cafe (không mật khẩu)"]
+    assert page.locator("#newpass").input_value() == "printed-password"
+    assert page.locator("#p-section").is_hidden() and page.locator("#connected").is_hidden()
+    page.locator("#pick").select_option("Home")
+    assert page.locator("#ssid").input_value() == "Home"
+    page.locator("#wpass").fill("home-secret")
+    page.locator("#newpass").fill("short")
+    page.locator("#connect").click()
+    page.wait_for_function("document.querySelector('#w-error').textContent.includes('8–32')")
+    assert posts == [("/api/password", {"password": "short"})], posts
+    page.locator("#newpass").fill("my-own-password")
+    page.locator("#connect").click()
+    page.wait_for_function("document.querySelector('#w-text').textContent.startsWith('đang kết nối Home')")
+    assert page.locator("#w-error").is_hidden()
+    assert posts[1:] == [("/api/password", {"password": "my-own-password"}),
+                         ("/api/wifi", {"ssid": "Home", "password": "home-secret"})], posts
+    state["password"] = "my-own-password"
+    state["wifi"].update(state="disconnected", ssid="Home", error="wrong_password")
+    page.wait_for_function("document.querySelector('#w-error').textContent === 'Sai mật khẩu Wi-Fi.'")
+    state["wifi"].update(state="connected", ip="192.168.1.50", error="")
+    page.locator("#connected").wait_for()
+    connected = page.locator("#connected").inner_text()
+    for value in ["Home", "http://coffee.local", "http://192.168.1.50", "my-own-password"]:
+        assert value in connected, connected
+
+    # The same page on the home network.
+    state["setup"] = False
+    del state["password"]
+    page.locator("#p-section").wait_for()
+    page.get_by_text("Mật khẩu trang web: đang bật", exact=True).click()
+    posts.clear()
+    for value, answer in [("short", "8–32 ký tự"), ("another-password", "Đã lưu mật khẩu mới."), ("", "Đã bỏ mật khẩu.")]:
+        page.locator("#p-new").fill(value)
+        page.locator("#p-form button").click()
+        page.wait_for_function("t => document.querySelector('#p-result').textContent.includes(t)", arg=answer)
+    assert [body["password"] for _, body in posts] == ["short", "another-password", ""]
+
+    posts.clear()
+    state["update"].update(state="available", latest="v9.9")
+    page.locator("#install").click()
+    assert page.locator("#install").inner_text() == "Cập nhật lên v9.9"
+    state["update"].update(state="installing", progress=40)
+    page.wait_for_function("document.querySelector('#u-text').textContent.includes('40%')")
+    assert page.locator("#bar").evaluate("bar => bar.value") == 40
+    assert posts == [("/api/update/install", {"version": "v9.9"})], posts
+    state["update"].update(state="restarting")
+    page.wait_for_function("document.querySelector('#u-text').textContent.startsWith('Cài xong')")
+    state["update"].update(state="current")
+    page.wait_for_function("document.querySelector('#u-text').textContent.startsWith('Máy đã khởi động lại')")
+    assert not problems, problems
+    page.close()
+
+
 def check_single_core(browser):
     state = copy.deepcopy(BASE_STATUS)
     state["target"] = "esp32-c3"
@@ -175,6 +265,8 @@ def check_single_core(browser):
         };
     """)
     page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+    page.route("http://coffee.local/*.*?*",
+               lambda route: serve_file(route, route.request.url.split(".local", 1)[1]))
     page.route("http://coffee.local/api/status", lambda route: route.fulfill(json=state))
     page.goto("http://coffee.local/#settings")
     page.wait_for_function("document.querySelector('#version').textContent === '0.0.0-dev'")
@@ -202,7 +294,7 @@ def check_names(browser, viewport):
         path = request.url.split(".local", 1)[1]
         if path == "/":
             route.fulfill(content_type="text/html", body=filled(state["name"], state["version"]))
-        elif serve_icon(route, path):
+        elif serve_file(route, path):
             return
         elif path == "/api/status":
             state["control"]["cycles"] += 200
@@ -293,7 +385,7 @@ def check_terminal_theme(browser):
         path = route.request.url.split(".local", 1)[1]
         if path == "/":
             route.fulfill(content_type="text/html", body=HTML)
-        elif serve_icon(route, path):
+        elif serve_file(route, path):
             return
         elif offline:
             route.abort()
@@ -370,7 +462,7 @@ def check_dashboard_privacy(browser, viewport):
         path = route.request.url.split(".local", 1)[1]
         if path == "/":
             route.fulfill(content_type="text/html", body=filled(state["name"], state["version"]))
-        elif serve_icon(route, path):
+        elif serve_file(route, path):
             return
         elif offline:
             route.abort()
@@ -379,6 +471,19 @@ def check_dashboard_privacy(browser, viewport):
             route.fulfill(json=state)
 
     page = browser.new_page(viewport=viewport)
+    # Counts the samples in the newest drawing of the memory chart.
+    page.add_init_script("""
+        window.heapMarks = 0;
+        const { clearRect, fillRect } = CanvasRenderingContext2D.prototype;
+        CanvasRenderingContext2D.prototype.clearRect = function(...box) {
+            if (this.canvas.id === 'heap-chart') heapMarks = 0;
+            return clearRect.apply(this, box);
+        };
+        CanvasRenderingContext2D.prototype.fillRect = function(x, y, width, height) {
+            if (this.canvas.id === 'heap-chart' && width === 10 && height === 10) heapMarks++;
+            return fillRect.call(this, x, y, width, height);
+        };
+    """)
     page.route("http://coffee.local/**", serve)
 
     def assert_private():
@@ -404,7 +509,7 @@ def check_dashboard_privacy(browser, viewport):
     page.wait_for_timeout(4500)
     page.locator("#notices a").first.click()
     page.locator("#system").wait_for()
-    assert page.evaluate("telemetryHistory.filter(s => s.core0 !== null).length") >= 4
+    assert page.evaluate("heapMarks") >= 4
     system = page.locator("#system").inner_text()
     for value in ["bep-nha-an", "http://bep-nha-an-2.local", "Nha An 5G", "192.168.77.31",
                   "v9.8.7-gfeedbee", "ESP32-S3"]:
@@ -422,7 +527,7 @@ def check_fixed_header(browser, viewport):
         path = route.request.url.split(".local", 1)[1]
         if path == "/":
             route.fulfill(content_type="text/html", body=filled(state["name"]))
-        elif serve_icon(route, path):
+        elif serve_file(route, path):
             return
         elif offline:
             route.abort()
@@ -487,7 +592,7 @@ def check_stale_page(browser):
             if request.is_navigation_request():  # Not the download before a reload.
                 loads.append(served["version"])
             route.fulfill(content_type="text/html", body=filled(version=served["version"]))
-        elif serve_icon(route, path):
+        elif serve_file(route, path):
             return
         elif path == "/api/status":
             state["control"]["cycles"] += 200
@@ -656,8 +761,8 @@ def check_home_screen(browser):
     for (width, height), insets in layouts:
         page = browser.new_page(viewport={"width": width, "height": height})
         page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
-        page.route("http://coffee.local/*.png?*",
-                   lambda route: serve_icon(route, route.request.url.split(".local", 1)[1]))
+        page.route("http://coffee.local/*.*?*",
+                   lambda route: serve_file(route, route.request.url.split(".local", 1)[1]))
         page.route("http://coffee.local/api/**", lambda route: route.fulfill(json=BASE_STATUS))
         page.goto("http://coffee.local/")
         padding = """() => { const s = getComputedStyle(document.querySelector('main'));
@@ -674,11 +779,44 @@ def check_home_screen(browser):
         page.close()
 
 
+def check_startup_image(browser):
+    """Safari gets startup images of the exact screen size; the installed app skips that work."""
+    for standalone, expected in [("false", [[1170, 2532], [2532, 1170]]), ("true", []), ("undefined", [])]:
+        context = browser.new_context(viewport={"width": 390, "height": 844},
+                                      screen={"width": 390, "height": 844}, device_scale_factor=3)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(f"Object.defineProperty(navigator, 'standalone', {{ value: {standalone} }})")
+        page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+        page.route("http://coffee.local/*.*?*",
+                   lambda route: serve_file(route, route.request.url.split(".local", 1)[1]))
+        page.route("http://coffee.local/api/**", lambda route: route.fulfill(json=BASE_STATUS))
+        page.goto("http://coffee.local/")
+        page.wait_for_function("document.querySelector('#cup').naturalWidth > 0")
+        sizes = page.evaluate("""() => Promise.all(
+            [...document.querySelectorAll('link[rel=apple-touch-startup-image]')].map(async link => {
+                const image = new Image();
+                image.src = link.href;
+                await image.decode();
+                return [image.naturalWidth, image.naturalHeight];
+            }))""")
+        assert sizes == expected, (standalone, sizes)
+        if expected:
+            data = page.locator("link[rel=apple-touch-startup-image]").first.get_attribute("href")
+            shot = ROOT / ".cache" / "web-tests" / "startup-image.png"
+            shot.parent.mkdir(parents=True, exist_ok=True)
+            shot.write_bytes(base64.b64decode(data.split(",", 1)[1]))
+            page.screenshot(path=str(shot.with_name("startup-page.png")))
+        assert not errors, errors
+        context.close()
+
+
 def check_stored_page(browser):
     """With a real HTTP cache: opens without the device, updates in the background, then reloads."""
     state = copy.deepcopy(BASE_STATUS)
     state.update(password_required=False, build="aaa")
-    online, page_allowed = threading.Event(), threading.Event()
+    online, page_allowed, power_off = threading.Event(), threading.Event(), threading.Event()
     online.set()
     page_allowed.set()
     pages = []  # (build, answer) for each request of "/" that reached the device.
@@ -703,7 +841,9 @@ def check_stored_page(browser):
 
         def do_GET(self):
             online.wait(20)
-            if self.path == "/":
+            if power_off.is_set():  # Also on connections that were still open.
+                self.close_connection = True
+            elif self.path == "/":
                 page_allowed.wait(20)
                 build = state["build"]
                 tag = f'"{build}-{state["name"]}"'
@@ -712,6 +852,9 @@ def check_stored_page(browser):
                 body = b"" if known else filled(state["name"], state["version"], build).encode()
                 self.answer(304 if known else 200, "text/html; charset=utf-8", body,
                             ETag=tag, Cache_Control="private, max-age=31536000")
+            elif self.path.startswith("/apple-touch-icon.png?v="):
+                self.answer(200, "image/png", (WEB / "apple-touch-icon.png").read_bytes(),
+                            Cache_Control="public, max-age=31536000")
             elif self.path == "/api/status":
                 self.answer(200, "application/json", json.dumps(state).encode(), Cache_Control="no-store")
             else:
@@ -776,6 +919,25 @@ def check_stored_page(browser):
         page = open_page()
         page.wait_for_function("document.title.startsWith('bep')")
         assert len(pages) == count + 1, pages
+        page.close()
+
+        # The board is switched off: nothing answers any more.
+        power_off.set()
+        server.shutdown()
+        server.server_close()
+        asked = len(pages)
+        started = time.monotonic()
+        page = open_page()
+        page.get_by_text("Shot đang pha").wait_for()
+        page.wait_for_function("document.querySelector('#cup').naturalWidth > 0")
+        opened = time.monotonic() - started
+        assert opened < 1.5, opened
+        print(f"  opened in {opened * 1000:.0f} ms with the board off")
+        page.wait_for_function("document.querySelector('#link-state').textContent === '[ mất kết nối ]'",
+                               timeout=7000)
+        page.get_by_role("link", name="Settings", exact=True).click()
+        page.locator("#page-settings").wait_for()
+        assert len(pages) == asked, pages
     finally:
         online.set()
         page_allowed.set()
@@ -806,8 +968,12 @@ if __name__ == "__main__":
             print("Browser checks passed for pages left open across firmware versions")
             check_stored_page(browser)
             print("Browser checks passed for the stored page and background updates")
+            check_setup(browser)
+            print("Browser checks passed for Wi-Fi setup, passwords and updates")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
+            check_startup_image(browser)
+            print("Browser checks passed for home screen startup images")
             check_home_screen(browser)
             print("Browser checks passed for home screen metadata and safe areas")
         finally:

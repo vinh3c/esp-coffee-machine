@@ -1,4 +1,6 @@
 /build/
+/web/node_modules/
+/web/dist/
 /sdkconfig
 /sdkconfig.old
 /managed_components/

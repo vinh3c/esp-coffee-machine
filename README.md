@@ -138,6 +138,8 @@ Trong Safari, mở `http://<tên>.local/` (mặc định `coffee.local`), bấm 
 hình như app. Vì bo dùng HTTP nên không có service worker; thay vào đó trình duyệt lưu sẵn trang trong HTTP cache và
 mở ngay, còn trạng thái máy hiện sau khi kết nối. Vẫn cần cùng mạng với máy. App lưu dữ liệu
 riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
+Lúc app khởi động, iOS hiện màn trắng nếu lúc thêm app trang chưa có ảnh khởi động. Trang nay tự vẽ ảnh khung Dashboard
+đúng cỡ màn hình; app đã thêm từ trước phải xóa rồi thêm lại. Bo cũng tắt chế độ ngủ của Wi-Fi để trả lời nhanh hơn.
 iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Bản SVG ở `assets/icon.svg`:
 sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scripts/render_icons.py`.
 
@@ -269,6 +271,26 @@ Trên máy mới hoặc khi thiếu công cụ cho S3, chạy `uv run fw bootstr
 - Chỉnh cấu hình cục bộ bằng `uv run fw menuconfig`. Đưa các mặc định dùng chung vào `sdkconfig.defaults`.
 - Chạy `uv run fw test` để kiểm tra CLI và các hàm điều khiển van.
 - Firmware nằm trong `build/esp32-s3/native-<platform>-<architecture>/`. CI đóng gói firmware với tên `esp32-s3`.
+
+### Trang web
+
+Trang viết bằng TypeScript và Preact (cú pháp như React), build bằng Vite. Cần Node.js bản ghi trong `web/.node-version`.
+`uv run fw build` tự build trang thành một file HTML duy nhất rồi nhúng vào firmware; bo không chạy Node.
+
+| Thư mục trong `web/src/` | Nội dung |
+|---|---|
+| `App.tsx` | Bố cục chung, nên đọc đầu tiên |
+| `views/` | Ba tab; `views/settings/` có một file cho mỗi khung trong Settings |
+| `components/` | Các phần dùng chung: ô nhập, hàng thông tin, biểu đồ |
+| `stores/` | Dữ liệu chung: trạng thái máy, tab đang mở, cập nhật trang |
+| `api/` | Mọi lệnh gọi tới bo và kiểu dữ liệu trả về |
+| `lib/` | Vẽ biểu đồ, ảnh khởi động iPhone, định dạng số |
+
+Sửa giao diện mà không cần nạp firmware: trong `web/`, chạy `npm install` rồi `npm run dev`. Trang gọi bo thật ở
+`http://coffee.local` (đổi bằng biến `BOARD`), nên **nút thử van và gia nhiệt chạy thật**.
+
+Chỉ build trang: `uv run fw web`. Test giao diện trên bản vừa build:
+`uv run --no-project --with playwright python tests/web/check_ui.py`.
 
 ## Tải và nạp firmware từ tag
 
