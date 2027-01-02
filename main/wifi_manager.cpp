@@ -424,6 +424,9 @@ void start()
     device_name::start(station);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
+    // Modem sleep, the default, holds incoming packets until the next beacon. That
+    // delays every round trip of a page load, and this board has mains power.
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_wifi_set_ps(WIFI_PS_NONE));
 
     load_settings();
     ESP_ERROR_CHECK(esp_read_mac(ap_mac, ESP_MAC_WIFI_SOFTAP));
