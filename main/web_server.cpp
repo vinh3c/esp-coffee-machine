@@ -40,6 +40,14 @@ extern const char large_icon_end[] asm("_binary_icon_512_png_end");
 namespace web_server {
 namespace {
 using function_tests::Output;
+// Browsers keep several connections open each. The server closes the oldest one for
+// a new one, but only if it reaches its own limit before the board runs out of
+// sockets: otherwise new connections fail and pages report a lost connection.
+constexpr int max_connections = 8;
+constexpr int server_sockets = 3;  // Used by esp_http_server itself.
+constexpr int other_sockets = 4;   // Name beacon, setup DNS, update download, one spare.
+static_assert(max_connections + server_sockets + other_sockets <= CONFIG_LWIP_MAX_SOCKETS,
+              "Too few sockets. Delete the sdkconfig in the build folder to take the new default.");
 constexpr char password_header[] = "X-Device-Password";
 
 struct JsonDeleter {
@@ -568,6 +576,7 @@ void start()
     config.core_id = board::wifi_core;
     config.stack_size = 8192;
     config.max_uri_handlers = 16;
+    config.max_open_sockets = max_connections;
     config.lru_purge_enable = true;
     httpd_handle_t server = nullptr;
     ESP_ERROR_CHECK(httpd_start(&server, &config));
