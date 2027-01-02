@@ -136,9 +136,9 @@ Kết nối GPIO4 → CH1 và nguồn 5 V → DC+ đã được người dùng b
 
 Trong Safari, mở `http://<tên>.local/` (mặc định `coffee.local`), bấm **Chia sẻ** rồi **Thêm vào MH chính**. Trang mở toàn màn
 hình như app. Vì bo dùng HTTP nên không có service worker; thay vào đó trình duyệt lưu sẵn trang trong HTTP cache và
-mở ngay, còn trạng thái máy hiện sau khi kết nối. Vẫn cần cùng mạng với máy. App lưu dữ liệu
+mở ngay. Màn hình chờ hiện đến khi máy trả lời, hoặc tối đa 5 giây nếu máy không trả lời. Vẫn cần cùng mạng với máy. App lưu dữ liệu
 riêng với Safari, nên có thể phải nhập lại mật khẩu trang web một lần.
-Lúc app khởi động, iOS hiện màn trắng nếu lúc thêm app trang chưa có ảnh khởi động. Trang nay tự vẽ ảnh khung Dashboard
+Lúc app khởi động, iOS hiện màn trắng nếu lúc thêm app trang chưa có ảnh khởi động. Trang tự vẽ ảnh màn hình chờ
 đúng cỡ màn hình; app đã thêm từ trước phải xóa rồi thêm lại. Bo cũng tắt chế độ ngủ của Wi-Fi để trả lời nhanh hơn.
 iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Bản SVG ở `assets/icon.svg`:
 sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scripts/render_icons.py`.

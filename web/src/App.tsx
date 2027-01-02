@@ -1,6 +1,7 @@
 import { Banners } from './components/Banners';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
+import { Splash } from './components/Splash';
 import { tab } from './stores/navigation';
 import { Dashboard } from './views/Dashboard';
 import { FunctionTests } from './views/FunctionTests';
@@ -10,6 +11,7 @@ import { Settings } from './views/Settings';
 export function App() {
   return (
     <>
+      <Splash />
       <Header />
       <Navigation />
       <Banners />

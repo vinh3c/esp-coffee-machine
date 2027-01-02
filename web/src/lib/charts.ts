@@ -33,7 +33,7 @@ export const drawCpu = (twoCores: boolean): Draw => (ctx, samples) => {
       if (load === null) return;
       const x = width * position(sample, samples) - column + core * note;
       const y = height - (Math.round((load / 100) * (rows - 1)) + 1) * rowHeight;
-      const color = themeColor(load >= HIGH_CPU ? '--warn' : core ? '--core1' : '--accent');
+      const color = themeColor(load >= HIGH_CPU ? '--warn' : core ? '--core1' : '--data');
       if (core) {
         ctx.strokeStyle = color;
         ctx.lineWidth = 3;
@@ -58,7 +58,7 @@ export const drawHeap: Draw = (ctx, samples) => {
     }
     const x = 5 + (width - 10) * position(sample, samples);
     const y = 5 + (height - 10) * (1 - sample.heap / 100);
-    ctx.fillStyle = themeColor(sample.heap >= HIGH_MEMORY ? '--warn' : '--accent');
+    ctx.fillStyle = themeColor(sample.heap >= HIGH_MEMORY ? '--warn' : '--data');
     if (last && sample.time - last.time <= 7000) {
       ctx.fillRect(last.x, last.y - 2, x - last.x, 4);
       ctx.fillRect(x - 2, Math.min(y, last.y), 4, Math.abs(y - last.y));

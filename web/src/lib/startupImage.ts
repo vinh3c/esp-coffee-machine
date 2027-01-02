@@ -1,21 +1,14 @@
 /**
  * iOS shows a white screen while a home screen app starts, unless the page had a
  * startup image of exactly the screen size when it was added. Safari draws one here:
- * a picture of the Dashboard without values, so the app seems open at once.
+ * the splash screen at rest, which the page then continues in motion.
  */
+import { CORE_MARK, CORE_RADIUS, dotPosition, ORBITS, SUBTITLE, TITLE } from '../components/Splash';
 import { themeColor } from './theme';
-
-const cupImage = () => document.getElementById('cup') as HTMLImageElement;
 
 /** `standalone` exists only on Apple devices, and is false in Safari itself. */
 export function addStartupImages() {
   if ((navigator as { standalone?: boolean }).standalone !== false) return;
-  const cup = cupImage();
-  if (cup.complete && cup.naturalWidth) addImages();
-  else cup.addEventListener('load', addImages, { once: true });
-}
-
-function addImages() {
   const short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
   addImage('portrait', short, long);
   addImage('landscape', long, short);
@@ -28,14 +21,9 @@ function addImage(orientation: string, width: number, height: number) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.scale(devicePixelRatio, devicePixelRatio);
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = themeColor('--bg');
-  ctx.fillRect(0, 0, width, height);
-
-  const dashboard = document.getElementById('page-dashboard')!;
   // The app starts below the status bar, which is taller on phones without a home button.
-  if (innerWidth === width && !dashboard.hidden) drawDashboard(ctx, height / width > 2 ? 54 : 20);
-  else ctx.drawImage(cupImage(), (width - 120) / 2, (height - 120) / 2, 120, 120);
+  const statusBar = height > width ? (height / width > 2 ? 54 : 20) : 0;
+  drawSplash(ctx, width, height, statusBar);
 
   const link = document.createElement('link');
   link.rel = 'apple-touch-startup-image';
@@ -44,47 +32,65 @@ function addImage(orientation: string, width: number, height: number) {
   document.head.append(link);
 }
 
-/** Copies the frame of the page, moved down by `top`, from where the browser has laid it out. */
-function drawDashboard(ctx: CanvasRenderingContext2D, top: number) {
-  const place = (rect: DOMRect): [number, number] => [rect.left + scrollX, rect.top + scrollY + top];
-  for (const part of document.querySelectorAll('header, .ru, nav, #page-dashboard .hero')) {
-    for (const box of [part, ...part.querySelectorAll('[aria-current]')]) drawBox(ctx, box, place);
-    const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) drawWords(ctx, texts.currentNode as Text, place);
-  }
-  const cup = cupImage().getBoundingClientRect();
-  ctx.drawImage(cupImage(), ...place(cup), cup.width, cup.height);
-}
+/** Positions and sizes are those of #splash in style.css. */
+function drawSplash(ctx: CanvasRenderingContext2D, width: number, height: number, top: number) {
+  const centerX = width / 2, middle = top + (height - top) / 2;
+  ctx.fillStyle = themeColor('--bg');
+  ctx.fillRect(0, 0, width, height);
+  const glow = ctx.createRadialGradient(centerX, middle - 60, 0, centerX, middle - 60, 420);
+  glow.addColorStop(0, themeColor('--glow'));
+  glow.addColorStop(1, themeColor('--bg'));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
 
-type Place = (rect: DOMRect) => [number, number];
-
-function drawBox(ctx: CanvasRenderingContext2D, box: Element, place: Place) {
-  const style = getComputedStyle(box), rect = box.getBoundingClientRect(), [x, y] = place(rect);
-  ctx.fillStyle = style.backgroundColor;
-  ctx.fillRect(x, y, rect.width, rect.height);
-  ctx.fillStyle = ctx.strokeStyle = style.borderBottomColor;
-  const line = parseFloat(style.borderBottomWidth);
-  if (parseFloat(style.borderLeftWidth)) ctx.strokeRect(x + 0.5, y + 0.5, rect.width - 1, rect.height - 1);
-  else if (line) ctx.fillRect(x, y + rect.height - line, rect.width, line);
-}
-
-/** Word by word, so that wrapped lines land where the page has them. */
-function drawWords(ctx: CanvasRenderingContext2D, text: Text, place: Place) {
-  const parent = text.parentElement!, style = getComputedStyle(parent);
-  // The connection is not known yet when the app starts.
-  if (parent.id === 'link-state') return;
-  ctx.fillStyle = style.color;
-  ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  ctx.textBaseline = 'middle';
-  for (const word of text.data.matchAll(/\S+/g)) {
-    const range = document.createRange();
-    range.setStart(text, word.index);
-    range.setEnd(text, word.index + word[0].length);
-    const rect = range.getBoundingClientRect(), [x, y] = place(rect);
-    ctx.fillText(word[0], x, y + rect.height / 2);
-    // The ">" before a heading comes from the style, not from the text.
-    if (parent.matches('h2') && word.index === 0) {
-      ctx.fillText('>', place(parent.getBoundingClientRect())[0], y + rect.height / 2);
+  ctx.save();
+  ctx.translate(centerX - 90, middle - 190);
+  ctx.scale(0.9, 0.9);
+  for (const { radius, color, dots } of ORBITS) {
+    ctx.strokeStyle = ctx.fillStyle = themeColor(color);
+    ctx.globalAlpha = 0.3;
+    circle(ctx, 100, 100, radius);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (const [degrees, size] of dots) {
+      const { x, y } = dotPosition(radius, degrees);
+      circle(ctx, x, y, size);
+      ctx.fill();
     }
   }
+  ctx.strokeStyle = themeColor('--accent');
+  ctx.lineWidth = 2.5;
+  circle(ctx, 100, 100, CORE_RADIUS);
+  ctx.stroke();
+  ctx.globalAlpha = 0.6;
+  ctx.lineWidth = 1;
+  ctx.stroke(new Path2D(CORE_MARK));
+  ctx.restore();
+
+  const font = themeColor('--mono');
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = themeColor('--text');
+  ctx.font = `700 24px ${font}`;
+  drawSpaced(ctx, TITLE, centerX, middle + 36, 6);
+  ctx.fillStyle = themeColor('--accent');
+  ctx.font = `11px ${font}`;
+  drawSpaced(ctx, SUBTITLE, centerX, middle + 64, 3);
+  ctx.fillStyle = themeColor('--cell');
+  ctx.fillRect(centerX - 100, middle + 96, 200, 2);
+}
+
+function circle(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+}
+
+/** Older Safari has no letterSpacing on a canvas. */
+function drawSpaced(ctx: CanvasRenderingContext2D, text: string, centerX: number, y: number, gap: number) {
+  const letters = [...text];
+  const widths = letters.map(letter => ctx.measureText(letter).width + gap);
+  let x = centerX - (widths.reduce((sum, width) => sum + width, 0) - gap) / 2;
+  letters.forEach((letter, index) => {
+    ctx.fillText(letter, x, y);
+    x += widths[index];
+  });
 }

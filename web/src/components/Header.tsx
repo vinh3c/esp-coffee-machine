@@ -5,11 +5,11 @@ export function Header() {
   return (
     <>
       <header>
-        <img id="cup" src="/apple-touch-icon.png?v=2" alt="" width="60" height="60" />
+        <img id="cup" src="/apple-touch-icon.png?v=3" alt="" width="60" height="60" />
         <div className="title">
           <h1><span id="board-name">Máy cà phê</span></h1>
         </div>
-        <span id="link-state" className={online.value === false ? 'bad' : ''}>{`[ ${state} ]`}</span>
+        <span id="link-state" className={online.value === null ? '' : online.value ? 'ok' : 'bad'}>{state}</span>
       </header>
       <p className="ru" lang="ru" aria-hidden="true">КОФЕ-МАШИНА / 1984</p>
     </>

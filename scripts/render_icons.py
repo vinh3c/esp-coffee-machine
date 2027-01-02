@@ -9,8 +9,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web" / "public"
-# Background, phosphor green, dark green, blood red.
-COLORS = ["#030a05", "#33ff66", "#0f7a35", "#ff3347"]
+# Background, gold, dark gold, red.
+COLORS = ["#06060c", "#d4af37", "#8b7325", "#ff3d3d"]
 
 
 def grid(size, *boxes):
