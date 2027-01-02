@@ -143,18 +143,19 @@ Lúc app khởi động, iOS hiện màn trắng nếu lúc thêm app trang chư
 iPhone giữ icon cũ: muốn thấy icon mới, xóa app rồi thêm lại. Bản SVG ở `assets/icon.svg`:
 sửa pixel art trong `scripts/render_icons.py` rồi chạy `uv run python scripts/render_icons.py`.
 
-### Bản HTTPS trên Cloudflare Pages
+### Bản HTTPS trên Cloudflare Workers
 
 Bản này dùng chung `main/web/index.html` với bo, có service worker nên mở ngay cả khi không có mạng, tải ngầm bản
 mới rồi reload. **Chưa điều khiển được máy**: trình duyệt chặn trang HTTPS gọi bo qua HTTP, nên vẫn dùng trang của bo.
 
-| Thiết lập trên Cloudflare Pages | Giá trị |
+| Thiết lập trên Cloudflare Workers | Giá trị |
 |---|---|
-| Production branch | `main` |
-| Framework preset | `None` |
+| Project name | `esp-coffee-machine`, phải trùng `name` trong `wrangler.jsonc` |
+| Git branch | `main` |
 | Build command | `python3 scripts/build_pwa.py` |
-| Build output directory | `dist` |
-| Biến môi trường | `SKIP_DEPENDENCY_INSTALL` = `1` |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler preview` |
+| Build variable | `SKIP_DEPENDENCY_INSTALL` = `1` |
 
 Khi bo có địa chỉ HTTPS và cho phép CORS, đặt thêm biến `DEVICE_URL`. Trang này công khai: không đưa mật khẩu,
 tên Wi-Fi hay địa chỉ riêng vào đây.

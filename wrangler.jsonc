@@ -1,0 +1,7 @@
+// Cloudflare Workers settings for the HTTPS copy of the web page.
+// Only the files in dist/, made by scripts/build_pwa.py, are published.
+{
+  "name": "esp-coffee-machine",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

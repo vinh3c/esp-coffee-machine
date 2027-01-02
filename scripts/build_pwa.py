@@ -1,4 +1,4 @@
-"""Build the HTTPS copy of the web page into dist/, for Cloudflare Pages.
+"""Build the HTTPS copy of the web page into dist/, for Cloudflare Workers.
 
 Run: python3 scripts/build_pwa.py
 Uses only the standard library. The boards serve the same main/web/index.html.
