@@ -8,7 +8,7 @@ import struct
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / "main" / "web"
+WEB = ROOT / "web" / "public"
 # Background, phosphor green, dark green, blood red.
 COLORS = ["#030a05", "#33ff66", "#0f7a35", "#ff3347"]
 

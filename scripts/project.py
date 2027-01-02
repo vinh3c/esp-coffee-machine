@@ -115,6 +115,18 @@ def build_env():
     return env
 
 
+def build_web():
+    """Build web/ into the one page that the firmware embeds. Needs Node.js, see web/.node-version."""
+    web = ROOT / "web"
+    npm = shutil.which("npm")
+    if not npm:
+        raise RuntimeError("Node.js is missing. Install the version in web/.node-version from https://nodejs.org")
+    installed = web / "node_modules" / ".package-lock.json"
+    if not installed.exists() or installed.stat().st_mtime < (web / "package-lock.json").stat().st_mtime:
+        run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=web)
+    run([npm, "run", "build"], cwd=web)
+
+
 def idf(action, build_dir, target=DEFAULT_TARGET):
     build_dir.mkdir(parents=True, exist_ok=True)
     run([PYTHON, IDF / "tools/idf.py", "-B", build_dir,
@@ -136,7 +148,7 @@ def flash(build_dir, port, baud, target=DEFAULT_TARGET):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["targets", "test", "bootstrap", "build", "menuconfig", "clean", "ports", "flash", "deploy", "monitor", "dev", "ota", "erase-flash"])
+    parser.add_argument("command", choices=["targets", "test", "bootstrap", "web", "build", "menuconfig", "clean", "ports", "flash", "deploy", "monitor", "dev", "ota", "erase-flash"])
     parser.add_argument("--target", choices=TARGETS, default=DEFAULT_TARGET)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--port", help="COM3, /dev/cu.usbmodem*, or /dev/ttyACM0")
@@ -152,6 +164,8 @@ def main():
         print(json.dumps(list(TARGETS)))
     elif args.command == "test":
         run([sys.executable, "-m", "unittest", "discover", "-s", ROOT / "scripts", "-p", "test_*.py"])
+    elif args.command == "web":
+        build_web()
     elif args.command == "bootstrap":
         bootstrap(args.target)
     elif args.command == "ports":
@@ -160,6 +174,7 @@ def main():
         serial_command("esptool", ["--chip", TARGETS[args.target]["idf_target"], "--port", args.port, "erase_flash"])
     else:
         if args.command in ("build", "deploy", "dev", "ota", "menuconfig", "clean"):
+            build_web()
             idf({"menuconfig": "menuconfig", "clean": "clean"}.get(args.command, "build"), build_dir, args.target)
         if args.command in ("flash", "deploy", "dev"):
             flash(build_dir, args.port, args.baud, args.target)

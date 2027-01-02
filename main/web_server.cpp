@@ -40,6 +40,14 @@ extern const char large_icon_end[] asm("_binary_icon_512_png_end");
 namespace web_server {
 namespace {
 using function_tests::Output;
+// Browsers keep several connections open each. The server closes the oldest one for
+// a new one, but only if it reaches its own limit before the board runs out of
+// sockets: otherwise new connections fail and pages report a lost connection.
+constexpr int max_connections = 8;
+constexpr int server_sockets = 3;  // Used by esp_http_server itself.
+constexpr int other_sockets = 4;   // Name beacon, setup DNS, update download, one spare.
+static_assert(max_connections + server_sockets + other_sockets <= CONFIG_LWIP_MAX_SOCKETS,
+              "Too few sockets. Delete the sdkconfig in the build folder to take the new default.");
 constexpr char password_header[] = "X-Device-Password";
 
 struct JsonDeleter {
@@ -199,17 +207,25 @@ esp_err_t get_page(httpd_req_t *request)
         httpd_resp_set_status(request, "304 Not Modified");
         return httpd_resp_send(request, nullptr, 0);
     }
-    // The name is in the page itself, so "Add to Home Screen" picks it up.
-    const std::string page = name_rules::fill(index_html, name,
+    // The name is in the page itself, so "Add to Home Screen" picks it up. Only the
+    // head has markers: the rest goes out from flash, without a copy in RAM.
+    const char *body = std::strstr(index_html, "<style>");
+    const std::string head = name_rules::fill(std::string(index_html, body).c_str(), name,
                                               esp_app_get_description()->version, build);
-    return httpd_resp_sendstr(request, page.c_str());
+    const esp_err_t result = httpd_resp_send_chunk(request, head.data(), head.size());
+    if (result != ESP_OK || httpd_resp_sendstr_chunk(request, body) != ESP_OK) {
+        return ESP_FAIL;  // Closes the connection, so nobody stores half a page.
+    }
+    return httpd_resp_send_chunk(request, nullptr, 0);
 }
 
 // Home screen assets. They are public, like the page.
 esp_err_t send_asset(httpd_req_t *request, const char *type, const char *data, ssize_t length)
 {
     httpd_resp_set_type(request, type);
-    httpd_resp_set_hdr(request, "Cache-Control", "public, max-age=86400");
+    // The page asks for these with a version in the address, so they never change.
+    // It can then show its cup while the board is off.
+    httpd_resp_set_hdr(request, "Cache-Control", "public, max-age=31536000");
     return httpd_resp_send(request, data, length);
 }
 
@@ -560,6 +576,7 @@ void start()
     config.core_id = board::wifi_core;
     config.stack_size = 8192;
     config.max_uri_handlers = 16;
+    config.max_open_sockets = max_connections;
     config.lru_purge_enable = true;
     httpd_handle_t server = nullptr;
     ESP_ERROR_CHECK(httpd_start(&server, &config));

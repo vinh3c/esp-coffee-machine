@@ -10,6 +10,10 @@
 - `main/app_main.cpp` is the app; `main/CMakeLists.txt` lists dependencies.
   `sdkconfig.defaults` holds generic defaults. `targets.json` is shared by CLI/CI;
   the configured default is ESP32-S3, 4 MB flash, USB Serial/JTAG console.
+- `web/` is the page: Preact and TypeScript, built by Vite into the single `web/dist/index.html` that
+  the firmware embeds. Keep it one file, so that a stored page opens while the board is off. Requests
+  belong in `web/src/api`, shared state in `web/src/stores`. Keep exact dependency versions.
+  After changes run `uv run fw web` and `tests/web/check_ui.py`.
 - `scripts/project.py` handles SDK bootstrap, build/menuconfig, serial and flash.
   The SDK is in `.tools/sdk` or `ESP_SDK_ROOT`; do not depend on sibling projects.
   Use the base Python interpreter to create the SDK venv, not a nested project venv.
