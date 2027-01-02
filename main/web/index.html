@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="__NAME__">
 <meta name="firmware-version" content="__VERSION__">
 <meta name="firmware-build" content="__BUILD__">
+<meta name="page-host" content="board">
+<meta name="device-url" content="">
 <meta name="theme-color" content="#030a05">
 <style>
 :root{color-scheme:dark;--bg:#030a05;--card:#06120a;--text:#c9f7d3;--muted:#6fb585;--line:#14532a;--dim:#0f7a35;--accent:#33ff66;--core1:#b6ffc8;--warn:#ffb02e;--bad:#ff5c6c;--cell:#0e2b18;--scan:repeating-linear-gradient(0deg,rgba(51,255,102,.04) 0 1px,transparent 1px 3px)}
@@ -107,8 +109,8 @@ h3{font-size:.9rem;margin:0 0 8px;color:var(--accent)}
 <a href="#settings">Settings</a>
 <a href="#tests">Function Tests</a>
 </nav>
-<div id="stale" role="alert" hidden><p>Trang đã cũ so với máy.</p><button class="main" id="reload">Tải lại</button></div>
-<p id="offline" class="bad" role="status" hidden>Mất kết nối với máy. Đang thử lại… <a href="#settings">Xem trong Settings</a></p>
+<div id="stale" role="alert" hidden><p id="stale-text">Trang đã cũ so với máy.</p><button class="main" id="reload">Tải lại</button></div>
+<p id="offline" class="bad" role="status" hidden><span id="offline-text">Mất kết nối với máy. Đang thử lại…</span> <a href="#settings">Xem trong Settings</a></p>
 
 <div id="page-dashboard" class="grid" aria-label="Dashboard">
 <div id="notices" class="wide" role="status" hidden></div>
@@ -293,6 +295,7 @@ const ERRORS = {
   upload_failed: 'Tải file lên bị gián đoạn.',
   flash_failed: 'Không ghi được bộ nhớ flash.',
   out_of_memory: 'Máy không đủ bộ nhớ. Khởi động lại rồi thử lại.',
+  no_device: 'Bản này chưa nối được với máy. Hãy dùng trang của máy trong mạng nhà.',
   busy: 'Máy đang bận. Thử lại sau vài giây.',
   wrong_password: 'Sai mật khẩu Wi-Fi.',
   not_found: 'Không thấy mạng này. Máy chỉ dùng được Wi-Fi 2.4 GHz.',
@@ -303,6 +306,14 @@ const ERRORS = {
   invalid_name: 'Tên chưa hợp lệ. Chỉ dùng chữ thường không dấu, số, dấu gạch ngang ở giữa, tối đa 27 ký tự.',
   invalid_password: 'Mật khẩu trang web cần 8–32 ký tự, không dấu, không khoảng trắng, hoặc để trống.',
 };
+// scripts/build_pwa.py also publishes this page over HTTPS. That copy is not served
+// by a board: it needs an HTTPS device address and updates on its own.
+const pageMeta = name => document.querySelector(`meta[name="${name}"]`).content;
+const hosted = pageMeta('page-host') === 'cloud', deviceUrl = pageMeta('device-url');
+function device(path) {
+  if (hosted && !deviceUrl) throw new Error('no_device');
+  return deviceUrl + path;
+}
 const explain = code => ERRORS[code] || 'Có lỗi xảy ra. Thử lại sau.';
 const show = (id, on) => { $(id).hidden = !on; };
 let status = null, uploading = false, checked = false, restartFrom = null, wifiOpened = false, passwordFilled = false, note = '';
@@ -349,7 +360,7 @@ async function call(path, body, timeout) {
       options.headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(body);
     }
-    const response = await fetch(path, options);
+    const response = await fetch(device(path), options);
     const data = await response.json();
     if (response.status === 401) {
       if (askPassword(password ? 'Mật khẩu trang web chưa đúng, nhập lại' : 'Nhập mật khẩu trang web')) continue;
@@ -367,6 +378,30 @@ const telemetryNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 
 
 // Amber marks high load only; red stays reserved for faults.
 const HIGH_CPU = 70, HIGH_MEMORY = 80, HIGH_FLASH = 90;
+
+// iOS shows a white screen while a home screen app starts, unless the page had a
+// startup image of exactly the screen size when it was added. Draw one in Safari.
+function addStartupImages() {
+  const short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
+  for (const [orientation, width, height] of [['portrait', short, long], ['landscape', long, short]]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * devicePixelRatio);
+    canvas.height = Math.round(height * devicePixelRatio);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = theme('--bg');
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const size = Math.round(120 * devicePixelRatio);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage($('cup'), Math.round((canvas.width - size) / 2), Math.round((canvas.height - size) / 2), size, size);
+    const image = document.createElement('link');
+    image.rel = 'apple-touch-startup-image';
+    image.media = `(orientation: ${orientation})`;
+    image.href = canvas.toDataURL('image/png');
+    document.head.append(image);
+  }
+}
+if (navigator.standalone === false) $('cup').addEventListener('load', addStartupImages, { once: true });
 $('cup').src = document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href');
 const theme = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -553,10 +588,9 @@ function renderDevice() {
 // The firmware that served this page. The browser opens its stored copy at once,
 // so the page can be older than the firmware. Development builds share a version;
 // the build tells them apart. Firmware from before builds were reported has none.
-const pageMeta = name => document.querySelector(`meta[name="${name}"]`).content;
 const pageVersion = pageMeta('firmware-version'), pageBuild = pageMeta('firmware-build');
 const pageName = pageMeta('apple-mobile-web-app-title');
-const isStale = () => Boolean(pageVersion && !pageVersion.startsWith('__') && status?.version
+const isStale = () => Boolean(!hosted && pageVersion && !pageVersion.startsWith('__') && status?.version
   && (status.build ? status.build !== pageBuild : status.version !== pageVersion));
 // Each firmware build reloads the page once; after that the button is left.
 const reloadKey = 'reloadedFor';
@@ -584,7 +618,21 @@ async function downloadPage(key) {
   if (storedPage === key && deviceOnline) renderStale();
 }
 
+// The service worker already stored the newer page; show it when nothing is lost.
+let newPage = false;
+function showNewPage() {
+  const tests = status?.tests;
+  if (testPending || uploading || tests?.valve_active || tests?.heater_active || tests?.pending
+      || typing() || $('n-save').disabled) {
+    show('stale', true);
+    return;
+  }
+  newPage = false;
+  location.reload();
+}
+
 function renderStale() {
+  if (hosted) return;
   const stale = isStale();
   if (!stale) show('stale', false);
   const outputBusy = testPending || status.tests?.valve_active || status.tests?.heater_active || status.tests?.pending;
@@ -720,7 +768,7 @@ function render() {
 }
 
 async function readStatus() {
-  const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
+  const response = await fetch(device('/api/status'), { cache: 'no-store', signal: AbortSignal.timeout?.(5000) });
   if (!response.ok) throw new Error('status');
   return response.json();
 }
@@ -749,7 +797,7 @@ async function refresh() {
       if (!checked && status.wifi.state === 'connected' && status.update.state === 'idle'
           && !status.tests?.valve_active && !status.tests?.heater_active && !testPending && location.hash !== '#tests') {
         checked = true;
-        await fetch('/api/update/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        await fetch(device('/api/update/check'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       }
     } catch {
       deviceOnline = false;
@@ -767,6 +815,7 @@ async function refresh() {
     }
   }
   polling = false;
+  if (newPage) showNewPage();
   const delay = pollAgain ? 0 : status?.update.state === 'installing' ? 1000 : 2000;
   pollAgain = false;
   pollTimer = setTimeout(refresh, delay);
@@ -897,6 +946,7 @@ $('install').onclick = async () => {
   catch (error) { problem('u-text', error); }
 };
 $('upload').onclick = () => {
+  if (hosted && !status) { problem('u-text', new Error('no_device')); return; }
   const file = $('file').files[0];
   if (!file) { problem('u-text', { message: 'invalid_image' }); return; }
   if (!confirm(`Cài ${file.name}? Máy sẽ khởi động lại. Đừng cập nhật khi đang pha.`) || !ready()) return;
@@ -906,7 +956,7 @@ $('upload').onclick = () => {
   show('bar', true);
   $('u-text').className = '';
   const request = new XMLHttpRequest();
-  request.open('POST', '/api/firmware');
+  request.open('POST', device('/api/firmware'));
   request.setRequestHeader('X-Device-Password', password);
   request.upload.onprogress = event => {
     const percent = Math.round(100 * event.loaded / event.total);
@@ -931,6 +981,27 @@ $('upload').onclick = () => {
   };
   request.send(file);
 };
+if (hosted) {
+  $('stale-text').textContent = 'Có bản giao diện mới.';
+  if (!deviceUrl) $('offline-text').textContent = ERRORS.no_device;
+}
+if (hosted && 'serviceWorker' in navigator) {
+  // The first visit has no controller: its page is already the newest one.
+  let controlled = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (controlled) {
+      newPage = true;
+      showNewPage();
+    }
+    controlled = true;
+  });
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(registration => {
+    // iOS keeps the app in memory, so also look for a newer page on return.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) registration.update().catch(() => {});
+    });
+  }).catch(() => {});
+}
 refresh();
 </script>
 </body>

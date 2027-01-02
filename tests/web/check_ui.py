@@ -4,9 +4,12 @@ Run: uv run --no-project --with playwright python tests/web/check_ui.py
 Uses installed Microsoft Edge; no browser download is needed on Windows.
 """
 import copy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import functools
+from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import sys
+import tempfile
 import threading
 import time
 
@@ -15,6 +18,9 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "main" / "web"
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_pwa  # noqa: E402
+
 PAGE = (WEB / "index.html").read_text(encoding="utf-8")
 
 
@@ -674,6 +680,30 @@ def check_home_screen(browser):
         page.close()
 
 
+def check_startup_image(browser):
+    """Safari gets startup images of the exact screen size; the installed app skips that work."""
+    for standalone, expected in [("false", [[1170, 2532], [2532, 1170]]), ("true", []), ("undefined", [])]:
+        context = browser.new_context(viewport={"width": 390, "height": 844},
+                                      screen={"width": 390, "height": 844}, device_scale_factor=3)
+        page = context.new_page()
+        page.add_init_script(f"Object.defineProperty(navigator, 'standalone', {{ value: {standalone} }})")
+        page.route("http://coffee.local/", lambda route: route.fulfill(content_type="text/html", body=HTML))
+        page.route("http://coffee.local/*.png?*",
+                   lambda route: serve_icon(route, route.request.url.split(".local", 1)[1]))
+        page.route("http://coffee.local/api/**", lambda route: route.fulfill(json=BASE_STATUS))
+        page.goto("http://coffee.local/")
+        page.wait_for_function("document.querySelector('#cup').naturalWidth > 0")
+        sizes = page.evaluate("""() => Promise.all(
+            [...document.querySelectorAll('link[rel=apple-touch-startup-image]')].map(async link => {
+                const image = new Image();
+                image.src = link.href;
+                await image.decode();
+                return [image.naturalWidth, image.naturalHeight];
+            }))""")
+        assert sizes == expected, (standalone, sizes)
+        context.close()
+
+
 def check_stored_page(browser):
     """With a real HTTP cache: opens without the device, updates in the background, then reloads."""
     state = copy.deepcopy(BASE_STATUS)
@@ -783,6 +813,77 @@ def check_stored_page(browser):
         server.shutdown()
 
 
+def check_hosted_page(browser):
+    """The HTTPS copy opens without any network, updates in the background, then reloads."""
+    class Files(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "dist"
+        first = build_pwa.build(output)
+
+        def serve(port=0):
+            handler = functools.partial(Files, directory=str(output))
+            server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            return server
+
+        server = serve()
+        port = server.server_port
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        errors = []
+
+        def open_page():
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"http://localhost:{port}/")
+            return page
+
+        def built(page, build):
+            page.wait_for_function(
+                "b => document.querySelector('meta[name=firmware-build]')?.content === b", arg=build)
+
+        try:
+            page = open_page()
+            built(page, first)
+            page.wait_for_function("navigator.serviceWorker.controller !== null")
+            page.close()
+
+            # Nothing answers at all, like a phone without a network.
+            server.shutdown()
+            server.server_close()
+            page = open_page()
+            built(page, first)
+            page.wait_for_function("document.querySelector('#cup').naturalWidth > 0")
+            page.locator("#offline").wait_for(state="visible")
+            assert "chưa nối được với máy" in page.locator("#offline").inner_text()
+            page.goto(f"http://localhost:{port}/#tests")
+            assert page.locator("#valve-start").is_disabled() and page.locator("#heater-start").is_disabled()
+            page.close()
+
+            # A newer build shows the stored page first and never interrupts typing.
+            second = build_pwa.build(output, "https://coffee.invalid")
+            server = serve(port)
+            page = open_page()
+            built(page, second)
+            page.goto(f"http://localhost:{port}/#settings")
+            page.locator("#n-name").fill("bep")
+            third = build_pwa.build(output)
+            page.evaluate("navigator.serviceWorker.getRegistration().then(r => r.update())")
+            page.locator("#stale").wait_for(state="visible")
+            built(page, second)
+            assert page.locator("#n-name").input_value() == "bep"
+            page.locator("#reload").click()
+            built(page, third)
+            page.close()
+            assert not errors, errors
+        finally:
+            context.close()
+            server.shutdown()
+            server.server_close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
@@ -806,8 +907,12 @@ if __name__ == "__main__":
             print("Browser checks passed for pages left open across firmware versions")
             check_stored_page(browser)
             print("Browser checks passed for the stored page and background updates")
+            check_hosted_page(browser)
+            print("Browser checks passed for the hosted page without a network and its updates")
             check_single_core(browser)
             print("Browser checks passed for single-core telemetry")
+            check_startup_image(browser)
+            print("Browser checks passed for home screen startup images")
             check_home_screen(browser)
             print("Browser checks passed for home screen metadata and safe areas")
         finally:
